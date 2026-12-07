@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Display settings</title>
+<style>body { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: 14px; } h1 { font-size: 22px; } h2 { font-size: 17px; } td { padding: 3px 12px 3px 0; vertical-align: top; } .note { color: #555555; }</style></head>
+<body>
+<p><a href="index.html">Contents</a></p>
+<h1>Display settings</h1>
+<p>These change only how the picture is drawn on your Mac. Nothing is sent to the camera, and the
+temperature readings are not affected (except by <b>Reading trim</b> and <b>Smoothing</b>).</p>
+
+<h2>Picture</h2>
+<table>
+<tr><td><b>Camera image</b></td><td>The camera's own processed picture, coloured with the palette &mdash; the same way the
+TopInfrared phone app draws it. Sharp and low-noise. Colours show warmer and cooler but are not a precise scale;
+the colour bar just spans the coldest to the hottest reading.</td></tr>
+<tr><td><b>Temperature map</b></td><td>The 96 x 96 readings themselves, coloured on a true temperature scale: every
+colour means a definite temperature. Softer than the camera image.</td></tr>
+</table>
+<p>Key <b>V</b> switches between them.</p>
+
+<h2>Palette</h2>
+<p>Rainbow, Turbo, Iron, Hot, Plasma, White hot (hot = white) and Black hot (hot = black). Key <b>P</b> steps through them.</p>
+
+<h2>TISR (AI super-resolution)</h2>
+<p>Like the <b>TISR High</b> setting in the phone app: an AI model (Real-ESRGAN) enlarges the camera picture four times,
+giving crisper edges and less speckle. Choose <b>High (AI x4)</b> or press <b>U</b>.</p>
+<ul>
+<li>It needs a lot of computing, so the picture updates about <b>5 times a second</b> instead of 25. Readings, markers and
+the cursor still update at full speed.</li>
+<li>It changes the look of the picture only. The extra detail is the model's best guess, not extra measurements.</li>
+<li>It works in the Camera image view only.</li>
+</ul>
+
+<h2>Colour range (temperature map)</h2>
+<p>With <b>Automatic colour range</b> on, the colours spread over the temperatures in view (ignoring the most extreme 1%
+at each end), so you always see detail. Turn it off and use <b>Range from</b> and <b>Range to</b> to fix the scale,
+for example to compare several scenes with the same colours.</p>
+
+<h2>Other options</h2>
+<table>
+<tr><td><b>Smoothing</b></td><td>Calms sensor noise in the readings by averaging over time; moving things are not smeared.</td></tr>
+<tr><td><b>Reading trim</b></td><td>Adds a fixed correction (&plusmn;10 &deg;C) to every reading.</td></tr>
+<tr><td><b>Sharpen</b></td><td>Crisper edges.</td></tr>
+<tr><td><b>Outlines</b></td><td>Temperature map: faint white lines where temperature changes sharply.</td></tr>
+<tr><td><b>Hottest / coldest markers</b></td><td>The crosses on the hottest and coldest points.</td></tr>
+<tr><td><b>Wide frame</b></td><td>Shrinks the picture inside a border so its edges are easy to see.</td></tr>
+</table>
+</body></html>

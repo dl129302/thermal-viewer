@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Camera settings</title>
+<style>body { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: 14px; } h1 { font-size: 22px; } h2 { font-size: 17px; } td { padding: 3px 12px 3px 0; vertical-align: top; } .note { color: #555555; }</style></head>
+<body>
+<p><a href="index.html">Contents</a></p>
+<h1>Camera settings</h1>
+<p>These are stored in the camera itself and stay set after you unplug it, just as when you change them in the
+TopInfrared phone app. The controls are greyed out until Thermal Viewer has read the camera's current settings.</p>
+<p>When you move a slider, the change is sent within a fraction of a second. <b>Readings &gt; Camera</b> shows
+"sending..." and then the result, for example "temperature settings: ok". If the camera refuses a value, the
+control returns to the camera's own value.</p>
+
+<h2>Settings that change the temperatures</h2>
+<table>
+<tr><td><b>Emissivity</b></td><td>How well the surface gives off heat, from 0.01 to 1.00. Skin, wood, paper, paint, brick and most
+matt surfaces are 0.90&ndash;0.98. Shiny metal can be 0.1 or lower and reads far too cold unless this is set (or a piece of
+matt tape is stuck on it). <b>Material</b> fills in a typical value for common materials; <b>Default</b> sets 0.95, right for circuit boards and the camera's factory setting.</td></tr>
+<tr><td><b>Distance</b></td><td>How far the object is from the camera (30 cm to 20 m). The camera corrects for the air in between;
+it matters most beyond a few metres.</td></tr>
+<tr><td><b>Room temperature</b></td><td>The temperature of the surroundings. Every surface reflects some of the heat around it;
+the camera uses this value to take the reflection out.</td></tr>
+<tr><td><b>Range</b></td><td><b>Normal</b> for everyday temperatures (best detail), <b>High</b> for hot things such as cookers,
+exhausts and engines, <b>Automatic</b> to let the camera switch.</td></tr>
+</table>
+
+<h2>Settings that change only the camera's picture</h2>
+<table>
+<tr><td><b>Contrast</b></td><td>Contrast of the camera image.</td></tr>
+<tr><td><b>Detail</b></td><td>How strongly the camera brings out fine detail.</td></tr>
+</table>
+<p>They do not change any temperature, and have no effect in the Temperature map view.</p>
+
+<h2>Shutter</h2>
+<p>The camera closes a small shutter for a moment (you may hear a click) and uses it to even out the picture.
+The camera does this by itself from time to time; press <b>Shutter</b> (key <b>T</b>) if the picture looks blotchy or
+after moving between very different temperatures.</p>
+
+<h2>What Thermal Viewer never sends</h2>
+<p>Firmware updates, factory calibration and other service commands are not part of Thermal Viewer. It only sends the
+same everyday settings the phone app does.</p>
+</body></html>

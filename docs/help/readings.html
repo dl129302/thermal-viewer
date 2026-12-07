@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Reading temperatures</title>
+<style>body { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: 14px; } h1 { font-size: 22px; } h2 { font-size: 17px; } .note { color: #555555; }</style></head>
+<body>
+<p><a href="index.html">Contents</a></p>
+<h1>Reading temperatures</h1>
+
+<h2>Where the numbers come from</h2>
+<p>Besides its picture, the camera sends 96 x 96 temperature readings 25 times a second. Every number Thermal
+Viewer shows comes from these readings, whatever the picture looks like. Each reading covers a small square of the
+picture (about 1/96 of its width).</p>
+
+<h2>Ways to read</h2>
+<ul>
+<li><b>Cursor:</b> move the mouse over the picture; the reading is shown under <b>Readings &gt; Cursor</b>.</li>
+<li><b>Hottest and coldest:</b> white crosses with their temperature mark the hottest and coldest points
+(turn off with <b>Hottest / coldest markers</b> or key <b>H</b>).</li>
+<li><b>Pinned points:</b> click the picture to leave a circle with a live reading there. Pin as many as you like;
+<b>Clear pinned points</b> (key <b>C</b>) removes them.</li>
+<li><b>Centre:</b> the reading in the middle of the picture.</li>
+</ul>
+
+<h2>Getting accurate readings</h2>
+<ul>
+<li><b>Set the emissivity</b> for the surface (see <a href="camera.html">Camera settings</a>). This matters most:
+shiny metal with emissivity left at 0.95 can read tens of degrees too cold.</li>
+<li><b>Fill the square.</b> A small object covering only part of a reading square reads between its own temperature
+and the background's. Get closer.</li>
+<li><b>Avoid reflections.</b> Glass and polished surfaces reflect heat from you and the room; they show the reflection,
+not their own temperature.</li>
+<li><b>Let the camera warm up</b> for a few minutes after plugging it in, and press <b>Shutter</b> (key <b>T</b>)
+if the picture looks patchy.</li>
+<li><b>Reading trim</b> adds a fixed correction to every reading if you compare against a trusted thermometer.
+It only changes what Thermal Viewer shows.</li>
+</ul>
+<p class="note">The camera's stated accuracy is a few degrees; it is good for comparing temperatures and finding hot and
+cold spots, not for medical or safety-critical measurement.</p>
+
+<h2>Smoothing</h2>
+<p>Readings have a little sensor noise. <b>Smoothing</b> averages each point over recent frames. Points whose temperature
+really changes (a hand moving into view) follow straight away, so smoothing does not blur motion.</p>
+</body></html>

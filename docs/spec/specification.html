@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Thermal Viewer — Technical Specification</title>
+<style>
+@page { size: A4; margin: 20mm 18mm 20mm 18mm;
+  @bottom-center { content: "Thermal Viewer — Technical Specification   ·   page " counter(page) " of " counter(pages); font: 8pt -apple-system, "Helvetica Neue", sans-serif; color: #777; } }
+@page :first { @bottom-center { content: none; } }
+html { font: 10pt/1.45 -apple-system, "Helvetica Neue", Helvetica, sans-serif; color: #1d1d1f; }
+body { margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 10pt; padding-bottom: 4pt; border-bottom: 2px solid #c4441c; break-before: page; color: #111; }
+h1.nobreak { break-before: auto; }
+h2 { font-size: 13pt; margin: 16pt 0 5pt; color: #222; break-after: avoid; }
+h3 { font-size: 11pt; margin: 12pt 0 4pt; color: #333; break-after: avoid; }
+h4 { font-size: 10pt; margin: 10pt 0 3pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+ul, ol { margin: 0 0 6pt; padding-left: 18pt; }
+li { margin-bottom: 2pt; }
+code, .mono { font-family: Menlo, "SF Mono", monospace; font-size: 8.6pt; }
+p code, li code, td code { background: #f3f1ee; padding: 0 2pt; border-radius: 2pt; }
+pre { font-family: Menlo, "SF Mono", monospace; font-size: 8pt; line-height: 1.35; background: #f7f5f2; border: 1px solid #e3ded7;
+  border-left: 3px solid #c4441c; padding: 6pt 8pt; margin: 4pt 0 8pt; white-space: pre-wrap; break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9pt; break-inside: auto; }
+th, td { border: 1px solid #ddd6cc; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+th { background: #efe9e1; font-weight: 600; }
+tr { break-inside: avoid; }
+.fn { border: 1px solid #e3ded7; border-radius: 3pt; padding: 6pt 8pt; margin: 6pt 0 8pt; break-inside: avoid; }
+.fn .sig { font-family: Menlo, monospace; font-size: 8.6pt; font-weight: 600; color: #7a2a0f; margin-bottom: 3pt; }
+.fn .where { font-size: 8pt; color: #777; float: right; }
+.note { background: #fff7e6; border: 1px solid #f0d9a8; padding: 5pt 8pt; margin: 6pt 0; border-radius: 3pt; break-inside: avoid; }
+.warn { background: #fdecea; border: 1px solid #f2b8b0; padding: 5pt 8pt; margin: 6pt 0; border-radius: 3pt; break-inside: avoid; }
+.small { font-size: 8.5pt; color: #555; }
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+.cover h1 { border: none; font-size: 30pt; break-before: auto; margin-bottom: 4pt; }
+.cover .sub { font-size: 14pt; color: #555; margin-bottom: 30pt; }
+.cover table { width: 60%; font-size: 10pt; }
+.cover td { border: none; padding: 2pt 8pt 2pt 0; }
+.toc ol { list-style: none; padding-left: 0; }
+.toc ol ol { padding-left: 14pt; }
+.toc li { margin: 1pt 0; }
+.toc a { color: #1d1d1f; text-decoration: none; }
+a { color: #a8360f; }
+figure { margin: 6pt 0 10pt; text-align: center; break-inside: avoid; }
+figcaption { font-size: 8.5pt; color: #555; margin-top: 3pt; }
+svg text { font-family: -apple-system, "Helvetica Neue", sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- ================================================================== COVER -->
+<section class="cover">
+  <div style="font-size:11pt;color:#c4441c;font-weight:600;letter-spacing:1px">TECHNICAL SPECIFICATION</div>
+  <h1>Thermal Viewer</h1>
+  <div class="sub">A macOS application for the Topdon TC001 Mini thermal camera —<br>architecture, source code, protocols, build and packaging</div>
+  <table>
+    <tr><td><b>Application version</b></td><td>1.0</td></tr>
+    <tr><td><b>Document version</b></td><td>1.0</td></tr>
+    <tr><td><b>Date</b></td><td>7 December 2026</td></tr>
+    <tr><td><b>Platform</b></td><td>macOS 13 or later (built and tested on macOS 26, Intel)</td></tr>
+    <tr><td><b>Language</b></td><td>C++17, with one C header and a Python build helper</td></tr>
+    <tr><td><b>Libraries</b></td><td>Qt 6.12, OpenCV 5.1, libuvc 0.0.9, libusb 1.0</td></tr>
+    <tr><td><b>Source size</b></td><td>about 2,700 lines including help pages</td></tr>
+  </table>
+  <p class="small" style="margin-top:40pt">Thermal Viewer is an independent project. It is not made by, affiliated with, or endorsed by Topdon or HIKMICRO.
+  Product names are used only to identify the camera the software works with.</p>
+</section>
+
+<!-- ================================================================== CONTENTS -->
+<section class="toc">
+<h1 class="nobreak" style="break-before:page">Contents</h1>
+<ol>
+<li><a href="#s1">1. Introduction</a></li>
+<li><a href="#s2">2. System overview</a>
+  <ol><li><a href="#s2-1">2.1 Hardware</a></li><li><a href="#s2-2">2.2 Architecture</a></li><li><a href="#s2-3">2.3 Threads</a></li><li><a href="#s2-4">2.4 Data flow of one frame</a></li></ol></li>
+<li><a href="#s3">3. Source tree</a></li>
+<li><a href="#s4">4. Data formats and coordinate systems</a></li>
+<li><a href="#s5">5. Protocol layer — hik_proto.h</a></li>
+<li><a href="#s6">6. Camera module — camera.h / camera.cpp</a></li>
+<li><a href="#s7">7. Rendering module — render.h / render.cpp</a></li>
+<li><a href="#s8">8. Super-resolution module — upscaler.h / upscaler.cpp</a></li>
+<li><a href="#s9">9. Picture widget — imageview.h / imageview.cpp</a></li>
+<li><a href="#s10">10. Main window — mainwindow.h / mainwindow.cpp</a></li>
+<li><a href="#s11">11. Help viewer — helpwindow.h / helpwindow.cpp</a></li>
+<li><a href="#s12">12. Program entry — main.cpp</a></li>
+<li><a href="#s13">13. Concurrency and thread safety</a></li>
+<li><a href="#s14">14. Error handling</a></li>
+<li><a href="#s15">15. Security and safety</a></li>
+<li><a href="#s16">16. Build system</a></li>
+<li><a href="#s17">17. Packaging, signing and distribution</a></li>
+<li><a href="#s18">18. Known limitations</a></li>
+<li><a href="#s19">19. Extending the application</a></li>
+<li><a href="#appA">Appendix A. Keyboard shortcuts</a></li>
+<li><a href="#appB">Appendix B. Constants</a></li>
+<li><a href="#appC">Appendix C. Glossary</a></li>
+</ol>
+</section>
+
+<!-- ================================================================== 1 -->
+<h1 id="s1">1. Introduction</h1>
+<h2>1.1 Purpose</h2>
+<p>This document specifies Thermal Viewer, a desktop application that shows the live picture from a Topdon TC001 Mini thermal camera on a Mac, measures temperatures anywhere in the picture, and reads and changes the camera's measurement and image settings. It explains how the source code is organised, what every function does, the data formats and protocols involved, and how the program is built and packaged. It is written for a developer who needs to maintain, review or extend the code.</p>
+
+<h2>1.2 Scope</h2>
+<ul>
+<li>All source files in <code>src/</code>, the protocol header <code>hik_proto.h</code>, and their interaction.</li>
+<li>The camera's video format and its USB settings protocol, as used by the application.</li>
+<li>The build (CMake), the developer launcher (<code>run.sh</code>), and the packaging pipeline (<code>package.sh</code>, <code>packaging/bundle.py</code>).</li>
+<li>Threading, error handling, security considerations and known limitations.</li>
+</ul>
+<p>The end-user help pages (<code>docs/help/</code>) and the protocol write-up (<code>docs/PROTOCOL.md</code>) are companion documents; this specification refers to them where useful.</p>
+
+<h2>1.3 Functional summary</h2>
+<table>
+<tr><th style="width:28%">Area</th><th>Capability</th></tr>
+<tr><td>Live view</td><td>25 frames per second; two rendering modes (the camera's own processed image, or a true temperature map); seven palettes; sharpening; outlines; wide frame; colour bar.</td></tr>
+<tr><td>Measurement</td><td>Temperature under the cursor; hottest, coldest and centre readings with on-picture markers; unlimited pinned points; motion-adaptive temporal smoothing; user trim.</td></tr>
+<tr><td>Camera settings</td><td>Emissivity (with a material list), distance, room temperature, temperature range, contrast, detail, shutter (flat-field correction). Changes are coalesced and sent on a background thread.</td></tr>
+<tr><td>TISR</td><td>AI super-resolution of the camera picture with the Real-ESRGAN general x4 v3 model, the counterpart of the phone app's “TISR High”.</td></tr>
+<tr><td>Files</td><td>PNG/JPEG snapshot; CSV export of all 96 × 96 readings; playback of raw capture files.</td></tr>
+<tr><td>Information</td><td>Camera identity (model, serial, firmware); built-in HTML help; third-party licence list.</td></tr>
+<tr><td>Distribution</td><td>Self-contained, signed <code>.app</code>, delivered as <code>.dmg</code> and <code>.pkg</code>.</td></tr>
+</table>
+
+<h2>1.4 Conventions</h2>
+<p>File references are relative to the project root (<code>thermal-viewer/</code>). Line numbers refer to the source as of this document's date and are given as <code>file:line</code>. “GUI thread” means Qt's main thread. Temperatures are in degrees Celsius. Byte offsets are hexadecimal when prefixed with <code>0x</code>. Multi-byte values on the wire are little-endian.</p>
+
+<!-- ================================================================== 2 -->
+<h1 id="s2">2. System overview</h1>
+<h2 id="s2-1">2.1 Hardware</h2>
+<p>The Topdon TC001 Mini is a USB thermal camera built on a HIKMICRO thermal module. It enumerates as vendor <code>0x2BDF</code>, product <code>0x0102</code>, and is a standard USB Video Class (UVC 1.1) device with:</p>
+<ul>
+<li>Interface 0 — Video Control, containing UVC <b>extension unit 10</b> (GUID <code>{a29e7641-de04-47e3-8b2b-f4341aff003b}</code>), through which settings are read and written.</li>
+<li>Interface 1 — Video Streaming over a bulk endpoint (<code>0x81</code>), offering several YUYV formats. The application uses the 8642 × 8 “format”, which is really a container of temperature data plus a processed picture (section 4).</li>
+</ul>
+<p>The sensor provides a <b>96 × 96</b> grid of temperature readings. The camera's own image processor also produces a <b>240 × 240</b> grey picture with contrast, detail enhancement and noise reduction applied.</p>
+
+<h2 id="s2-2">2.2 Architecture</h2>
+<p>The program is a single process with four layers:</p>
+<figure>
+<svg width="640" height="330" viewBox="0 0 640 330" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+  <g font-size="11">
+  <rect x="10" y="10" width="620" height="70" rx="6" fill="#fbeee8" stroke="#c4441c"/>
+  <text x="20" y="28" font-weight="bold">User interface (GUI thread)</text>
+  <rect x="20" y="36" width="140" height="34" rx="4" fill="#fff" stroke="#999"/><text x="30" y="57">MainWindow</text>
+  <rect x="170" y="36" width="110" height="34" rx="4" fill="#fff" stroke="#999"/><text x="180" y="57">ImageView</text>
+  <rect x="290" y="36" width="110" height="34" rx="4" fill="#fff" stroke="#999"/><text x="300" y="57">HelpWindow</text>
+  <text x="415" y="50" font-size="10" fill="#555">menus, side panel, dialogs,</text><text x="415" y="63" font-size="10" fill="#555">15 ms update timer</text>
+
+  <rect x="10" y="95" width="300" height="70" rx="6" fill="#eef3fb" stroke="#4a6fa5"/>
+  <text x="300" y="113" font-weight="bold" text-anchor="end">Processing (GUI thread)</text>
+  <rect x="20" y="121" width="130" height="34" rx="4" fill="#fff" stroke="#999"/><text x="30" y="142">render()</text>
+  <rect x="160" y="121" width="140" height="34" rx="4" fill="#fff" stroke="#999"/><text x="170" y="142">temporal smoothing</text>
+
+  <rect x="330" y="95" width="300" height="70" rx="6" fill="#eef7ee" stroke="#4a8a4a"/>
+  <text x="340" y="113" font-weight="bold">Upscaler (own thread)</text>
+  <rect x="340" y="121" width="280" height="34" rx="4" fill="#fff" stroke="#999"/><text x="350" y="142">Real-ESRGAN via OpenCV DNN</text>
+
+  <rect x="10" y="180" width="620" height="70" rx="6" fill="#f4f0fa" stroke="#7a5aa5"/>
+  <text x="620" y="198" font-weight="bold" text-anchor="end">Device access</text>
+  <rect x="20" y="206" width="200" height="34" rx="4" fill="#fff" stroke="#999"/><text x="30" y="227">Camera (libuvc thread)</text>
+  <rect x="230" y="206" width="200" height="34" rx="4" fill="#fff" stroke="#999"/><text x="240" y="227">Controls (own thread)</text>
+  <rect x="440" y="206" width="180" height="34" rx="4" fill="#fff" stroke="#999"/><text x="450" y="227">hik_proto.h</text>
+
+  <rect x="10" y="265" width="620" height="55" rx="6" fill="#f2f2f2" stroke="#888"/>
+  <text x="20" y="283" font-weight="bold">Libraries and hardware</text>
+  <text x="20" y="303">libuvc → libusb → USB → TC001 Mini (video stream: interface 1;  settings: extension unit 10 on interface 0)</text>
+  <line x1="120" y1="240" x2="120" y2="265" stroke="#555" marker-end="url(#ar)"/>
+  <line x1="330" y1="240" x2="330" y2="265" stroke="#555" marker-end="url(#ar)"/>
+  <line x1="85" y1="206" x2="85" y2="155" stroke="#555" marker-end="url(#ar)"/><text x="91" y="178" font-size="9" fill="#555">frames</text>
+  <line x1="300" y1="138" x2="340" y2="138" stroke="#555" marker-end="url(#ar)"/>
+  <line x1="85" y1="121" x2="85" y2="70" stroke="#555" marker-end="url(#ar)"/>
+  <line x1="320" y1="80" x2="320" y2="206" stroke="#555" marker-end="url(#ar)"/><text x="326" y="178" font-size="9" fill="#555">settings</text>
+  </g>
+</svg>
+<figcaption>Figure 1. Layers and components. Arrows show the main direction of data or commands.</figcaption>
+</figure>
+<p><b>Separation of concerns.</b> Everything that touches USB is in <code>camera.*</code> and <code>hik_proto.h</code>. Everything that turns numbers into pixels is in <code>render.*</code>, which is pure OpenCV and has no Qt dependency. The window (<code>mainwindow.*</code>) owns the state and wires the parts together. The upscaler is optional and isolated behind a submit/result interface.</p>
+
+<h2 id="s2-3">2.3 Threads</h2>
+<table>
+<tr><th>Thread</th><th>Created by</th><th>Work</th><th>Blocking calls</th></tr>
+<tr><td>GUI (main)</td><td>Qt</td><td>Events, 15 ms timer (<code>MainWindow::tick</code>), smoothing, rendering, all widgets</td><td>None intentionally; file dialogs are modal</td></tr>
+<tr><td>libuvc stream</td><td>libuvc in <code>uvc_start_streaming</code></td><td><code>Camera::on_frame</code>: copies each 138,272-byte frame</td><td>USB bulk reads</td></tr>
+<tr><td>Controls worker</td><td><code>Controls</code> constructor</td><td>Reads device info and settings; sends setting changes and shutter</td><td>USB control transfers (each tens of ms)</td></tr>
+<tr><td>Upscaler worker</td><td><code>Upscaler::setEnabled(true)</code>, first time</td><td>Loads the ONNX model; runs inference on the newest submitted picture</td><td>CPU-bound inference (~200 ms)</td></tr>
+</table>
+<p>Section 13 lists every piece of shared data and the lock that protects it.</p>
+
+<h2 id="s2-4">2.4 Data flow of one frame</h2>
+<ol>
+<li>libuvc delivers a frame to <code>Camera::on_frame</code>, which copies it into <code>Camera::frame_</code> under <code>Camera::mu_</code> and increments the atomic counter <code>seq_</code>.</li>
+<li>Within 15 ms the GUI timer fires <code>MainWindow::tick</code>, which calls <code>Camera::latest</code>. If <code>seq_</code> has advanced, the frame is copied into <code>MainWindow::frame_</code>.</li>
+<li>The 96 × 96 codes are converted to float and blended into the running average <code>ema_</code> (motion-adaptive smoothing).</li>
+<li><code>thermal::temperatures</code> converts <code>ema_</code> to °C (<code>temps_</code>), used for readings and CSV export.</li>
+<li>If TISR is on, the 240 × 240 picture is submitted to the upscaler and the newest available result is fetched.</li>
+<li><code>thermal::render</code> produces a 790 × 720 BGR image (picture plus colour bar) and fills <code>Stats</code>.</li>
+<li>The image is wrapped in a <code>QImage</code>, copied, and handed to <code>ImageView::setImage</code>, which schedules a repaint.</li>
+<li>Reading labels are updated and <code>refreshUi()</code> brings every control in line with the current state.</li>
+</ol>
+
+<!-- ================================================================== 3 -->
+<h1 id="s3">3. Source tree</h1>
+<table>
+<tr><th style="width:32%">Path</th><th style="width:9%">Lines</th><th>Contents</th></tr>
+<tr><td><code>CMakeLists.txt</code></td><td>45</td><td>Build definition: dependencies, sources, app-bundle resources, Info.plist properties</td></tr>
+<tr><td><code>hik_proto.h</code></td><td>185</td><td>C header of static functions implementing the camera's settings protocol</td></tr>
+<tr><td><code>src/main.cpp</code></td><td>58</td><td>Entry point, command-line options</td></tr>
+<tr><td><code>src/mainwindow.h / .cpp</code></td><td>111 / 751</td><td>The window: side panel, menus, update loop, file operations, dialogs</td></tr>
+<tr><td><code>src/imageview.h / .cpp</code></td><td>35 / 55</td><td>Widget that paints the rendered picture and maps mouse positions</td></tr>
+<tr><td><code>src/render.h / .cpp</code></td><td>78 / 158</td><td>Frame → picture: palettes, colour range, overlays, colour bar</td></tr>
+<tr><td><code>src/camera.h / .cpp</code></td><td>128 / 185</td><td>libuvc connection, frame reception, settings worker</td></tr>
+<tr><td><code>src/upscaler.h / .cpp</code></td><td>50 / 114</td><td>TISR super-resolution worker</td></tr>
+<tr><td><code>src/helpwindow.h / .cpp</code></td><td>23 / 79</td><td>Built-in HTML help viewer</td></tr>
+<tr><td><code>docs/help/*.html</code></td><td>10 files</td><td>End-user help pages (bundled into the app)</td></tr>
+<tr><td><code>docs/PROTOCOL.md</code></td><td>—</td><td>Protocol and video format write-up</td></tr>
+<tr><td><code>models/</code></td><td>—</td><td><code>realesr-general-x4v3.onnx</code> (4.6 MB) and its provenance note</td></tr>
+<tr><td><code>packaging/</code></td><td>—</td><td><code>Info.plist.in</code>, <code>AppIcon.icns</code> and source PNG, <code>make_icon.cpp</code>, <code>bundle.py</code>, <code>READ-ME-FIRST.txt</code>, LGPL/GPL texts</td></tr>
+<tr><td><code>run.sh</code></td><td>7</td><td>Developer launcher: configure, build, run with <code>sudo</code></td></tr>
+<tr><td><code>package.sh</code></td><td>78</td><td>Release pipeline: build, bundle, sign, DMG, PKG, optional notarization</td></tr>
+<tr><td><code>README.md</code>, <code>.gitignore</code></td><td>—</td><td>Project overview; excludes <code>build/</code>, <code>dist/</code>, <code>old/</code></td></tr>
+</table>
+<p>Generated directories: <code>build/</code> (CMake output, including <code>Thermal Viewer.app</code>) and <code>dist/</code> (installers). <code>old/</code> holds earlier prototypes (Python and single-file C++) kept for reference; they are not part of the build.</p>
+
+<h2>3.1 Dependency graph of source files</h2>
+<pre>main.cpp ──► mainwindow.h ──► camera.h, render.h
+mainwindow.cpp ──► helpwindow.h, imageview.h, upscaler.h  (+ Qt Widgets, OpenCV imgproc/imgcodecs)
+camera.cpp ──► camera.h, ../hik_proto.h ──► libuvc/libuvc.h
+render.cpp ──► render.h, camera.h (frame constants only)  (+ OpenCV imgproc)
+upscaler.cpp ──► upscaler.h  (+ OpenCV dnn, imgproc)
+imageview.cpp, helpwindow.cpp ──► Qt only</pre>
+<p><code>camera.h</code> forward-declares the libuvc structs (<code>uvc_context</code>, <code>uvc_device_handle</code>, <code>uvc_frame</code>) at global scope so that only <code>camera.cpp</code> includes <code>libuvc.h</code>. The declarations must be at global scope: an elaborated type such as <code>struct uvc_frame*</code> written inside <code>namespace thermal</code> would otherwise declare a new <code>thermal::uvc_frame</code>.</p>
+
+<!-- ================================================================== 4 -->
+<h1 id="s4">4. Data formats and coordinate systems</h1>
+<h2>4.1 Frame layout</h2>
+<p>The stream is negotiated as YUYV, 8642 × 8 pixels, 25 fps (<code>uvc_get_stream_ctrl_format_size</code>). Each frame is <b>138,272 bytes</b> (<code>kFrameBytes</code>):</p>
+<table>
+<tr><th>Byte range</th><th>Size</th><th>Contents</th><th>Constant</th></tr>
+<tr><td>0 – 4,639</td><td>4,640</td><td>Header: magic <code>73 77 82 70</code>, header size 4636, width/height 96, data size 18432, frame rate 25, a timestamp. Not used.</td><td><code>kHeaderBytes</code></td></tr>
+<tr><td>4,640 – 23,071</td><td>18,432</td><td>96 × 96 unsigned 16-bit temperature codes, little-endian, row-major (row 0 = top)</td><td><code>kGrid</code></td></tr>
+<tr><td>23,072 – 23,071+…</td><td>—</td><td>Unused gap</td><td>—</td></tr>
+<tr><td>last 115,200</td><td>115,200</td><td>240 × 240 YUYV picture. U and V are always 128; the Y bytes form a grey “white-hot” image</td><td><code>kCamSize</code>, <code>kCamBytes</code></td></tr>
+</table>
+<p>Frames whose length differs from <code>kFrameBytes</code> are discarded in <code>Camera::on_frame</code>.</p>
+
+<h2>4.2 Temperature conversion</h2>
+<p>The camera code <i>c</i> converts to Celsius as</p>
+<pre>T(°C) = c / 64 − 50.15</pre>
+<p>This is the TopInfrared app's convention: it adds 14272 to the code and treats the result as Kelvin × 64, i.e. (c + 14272)/64 − 273.15 = c/64 + 223 − 273.15. One code step is 1/64 ≈ 0.016 °C. Emissivity, distance and environment temperature are applied by the camera before the codes are sent; the application only applies the user's display trim:</p>
+<pre>temperatures(raw, v) = raw × (1/64) + (−50.15 + v.trim)            // render.cpp</pre>
+
+<h2>4.3 Coordinate systems</h2>
+<table>
+<tr><th>System</th><th>Range</th><th>Used for</th><th>Conversion</th></tr>
+<tr><td>Grid</td><td>x, y ∈ [0, 95]</td><td>Temperatures, pins, markers</td><td>—</td></tr>
+<tr><td>Picture</td><td>[0, 720) × [0, 720)</td><td>Rendered picture (before colour bar)</td><td>cell centre = (x·K + K/2, y·K + K/2), K = 720/96 = 7.5</td></tr>
+<tr><td>Rendered image</td><td>[0, 790) × [0, 720)</td><td>Picture + 70-pixel colour bar</td><td>x ≥ 720 is the bar (no readings)</td></tr>
+<tr><td>Wide frame</td><td>picture shrunk to 0.75, centred</td><td>When <code>View::wide</code></td><td>p' = (p − 90)/0.75, where 90 = (720 − 540)/2</td></tr>
+<tr><td>Widget</td><td>ImageView pixels</td><td>Mouse events</td><td>scaled by the fit rectangle (section 9)</td></tr>
+</table>
+
+<h2>4.4 Capture files</h2>
+<p>A capture file (opened with File &gt; Open Capture) is a raw concatenation of frames exactly as received, with no header. The number of frames is <code>file size / 138,272</code> (remainder ignored). Files smaller than one frame are rejected.</p>
+
+<h2>4.5 CSV export</h2>
+<p>96 lines of 96 comma-separated values, two decimals, °C, including smoothing and trim. Line 1 is the top row of the picture. No header row.</p>
+
+<!-- ================================================================== 5 -->
+<h1 id="s5">5. Protocol layer — <code>hik_proto.h</code></h1>
+<p>A header of <code>static</code> C functions, usable from C (the separate <code>hik_xu</code> diagnostic tool) and C++. Every function is a blocking libuvc control transfer and must not be called concurrently on the same handle; in the application only the Controls worker calls them, plus <code>hik_check_version</code> once from <code>Camera::open</code> before the worker exists.</p>
+
+<h2>5.1 Transaction model</h2>
+<p>The extension unit exposes numbered selectors (UVC controls). Selector 5 is a <b>command switch</b>: writing <code>[selector, sub-function]</code> to it decides what the next transfer on that selector means. Selector 6 returns a <b>status byte</b> after writes.</p>
+<pre>GET:  SET_CUR(5, [sel, sub])  →  GET_LEN(sel) = n  →  GET_CUR(sel, n bytes)
+SET:  SET_CUR(5, [sel, sub])  →  GET_LEN(sel) = n  →  SET_CUR(sel, [01, data…, 0…])  →  poll GET_CUR(6) until ≠ 1</pre>
+<p>Byte 0 of data is the channel (always 1). Status values: 0 accepted, 1 busy, 4 out of range, 7 invalid request, 9 unsupported sub-function.</p>
+
+<h2>5.2 Constants</h2>
+<table>
+<tr><th>Name</th><th>Value</th><th>Meaning</th></tr>
+<tr><td><code>HIK_XU</code></td><td>10</td><td>Extension unit id (libuvc builds wIndex = unit &lt;&lt; 8 | interface)</td></tr>
+<tr><td><code>HIK_SEL_SWITCH</code></td><td>5</td><td>Command switch selector</td></tr>
+<tr><td><code>HIK_SEL_STATUS</code></td><td>6</td><td>Status selector</td></tr>
+<tr><td><code>HIK_CHANNEL</code></td><td>1</td><td>Channel byte</td></tr>
+<tr><td><code>HIK_THERM_LEN</code></td><td>81</td><td>Thermometry record size</td></tr>
+<tr><td><code>HIK_ENH_LEN</code></td><td>25</td><td>Image-enhancement record size</td></tr>
+<tr><td><code>T_RANGE … T_ENV_TEMP</code></td><td>0x06 … 0x4C</td><td>Field offsets in the thermometry record (5.4)</td></tr>
+<tr><td><code>E_PALETTE, E_LSE_ENABLED, E_LSE_LEVEL</code></td><td>5, 6, 7</td><td>Field offsets in the enhancement record</td></tr>
+</table>
+
+<h2>5.3 Functions</h2>
+<div class="fn"><span class="where">hik_proto.h:48–49</span><div class="sig">uint32_t hik_u32(const uint8_t *p) · void hik_put32(uint8_t *p, uint32_t v)</div>
+Read and write a little-endian 32-bit value at an arbitrary (unaligned) address. Used for every 4-byte field.</div>
+
+<div class="fn"><span class="where">hik_proto.h:52</span><div class="sig">int hik_len(uvc_device_handle_t *h, int sel)</div>
+Returns the camera's <code>GET_LEN</code> for <i>sel</i>, i.e. the payload size of the currently selected command. Values ≤ 0 or &gt; 512 are replaced by 512 so that the fixed 512-byte buffers used everywhere can never overflow.</div>
+
+<div class="fn"><span class="where">hik_proto.h:58</span><div class="sig">int hik_status(uvc_device_handle_t *h)</div>
+One-byte <code>GET_CUR</code> on selector 6. Returns 0–255, or −1 if the transfer failed.</div>
+
+<div class="fn"><span class="where">hik_proto.h:66</span><div class="sig">int hik_switch(uvc_device_handle_t *h, int sel, int sub)</div>
+Builds <code>[sel, sub, channel, 0]</code> as the vendor SDK does and writes as many bytes as selector 5's <code>GET_LEN</code> reports (2 on this camera; falls back to 2 if the length is outside 1–4). Returns 0 or −1.</div>
+
+<div class="fn"><span class="where">hik_proto.h:75</span><div class="sig">int hik_get(uvc_device_handle_t *h, int sel, int sub, uint8_t *buf)</div>
+Complete read transaction. Zeroes the 512-byte <i>buf</i>, switches, then reads <code>hik_len(sel)</code> bytes. Returns the number of bytes actually received (the camera may return fewer than <code>GET_LEN</code>, e.g. 80 of 81 for thermometry) or −1.</div>
+
+<div class="fn"><span class="where">hik_proto.h:85</span><div class="sig">int hik_set(uvc_device_handle_t *h, int sel, int sub, const uint8_t *data, int dlen)</div>
+Complete write transaction. Copies <code>min(dlen, n)</code> bytes into a zeroed 512-byte buffer, writes <i>n</i> bytes, then reads the status. While the status is 1 (busy) it polls every 10 ms, at most 50 times (≈ 0.5 s). Returns the final status (0 = accepted) or −1 for a USB failure.</div>
+
+<div class="fn"><span class="where">hik_proto.h:108–110</span><div class="sig">int hik_get_therm(h, uint8_t *w) · int hik_set_therm(h, uint8_t *w)</div>
+Thermometry record, selector 3 / sub 1. <code>hik_get_therm</code> succeeds (0) when at least 80 bytes arrive. <code>hik_set_therm</code> forces byte 0 to the channel and writes 81 bytes. Callers always read, modify only the fields they own, and write back, so fields the application does not understand are preserved.</div>
+
+<div class="fn"><span class="where">hik_proto.h:113–114</span><div class="sig">int hik_get_contrast(h) · int hik_set_contrast(h, int v)</div>
+Selector 2 / sub 2, payload <code>[ch, v]</code>, v ∈ 0–100. The getter returns the value or −1.</div>
+
+<div class="fn"><span class="where">hik_proto.h:122–123</span><div class="sig">int hik_get_enh(h, uint8_t *e) · int hik_set_enh(h, uint8_t *e)</div>
+Image-enhancement record, selector 2 / sub 5, 25 bytes. Only byte 7 (<code>E_LSE_LEVEL</code>, detail level) is changed by the application.</div>
+
+<div class="fn"><span class="where">hik_proto.h:127</span><div class="sig">int hik_shutter(uvc_device_handle_t *h)</div>
+Selector 2 / sub 4, payload <code>[ch]</code>: triggers one shutter / flat-field correction.</div>
+
+<div class="fn"><span class="where">hik_proto.h:134, 141</span><div class="sig">void hik_copy_text(char *dst, const uint8_t *src, int n) · int hik_get_device_info(h, hik_device_info *d)</div>
+Device information, selector 1 / sub 1: 488 bytes of fixed-width text with no channel byte. <code>hik_copy_text</code> copies up to <i>n</i> bytes, skipping leading spaces (the module id starts with one), stopping at NUL and dropping non-printable bytes. Fields: firmware @0x00, hardware @0x80, type @0xC0, protocol @0x100 (4 bytes, “2.0”), module serial @0x104, module id @0x184 (32 bytes), device id @0x1A4. Requires at least 0x1E4 bytes.</div>
+
+<div class="fn"><span class="where">hik_proto.h:156</span><div class="sig">int hik_get_manage(uvc_device_handle_t *h, char *out, int cap)</div>
+Topdon's product record, selector 23 / sub 0x1D, read-only, in two phases:
+<ol>
+<li>One <code>GET_CUR</code> returns 5 bytes; the total length is the u32 at byte 1. Lengths outside 4–8192 are rejected.</li>
+<li>Up to 64 further <code>GET_CUR</code>s, each a 5-byte header (<code>[02, sequence u32]</code>) plus data, appended until <i>total</i> bytes are collected.</li>
+</ol>
+The assembled data is <code>[u32 length][JSON]</code>; the JSON (from offset 4, up to the first NUL, at most <i>cap</i>−1 characters) is copied to <i>out</i>. Returns 0 if any text was obtained.</div>
+
+<div class="fn"><span class="where">hik_proto.h:180</span><div class="sig">int hik_check_version(uvc_device_handle_t *h)</div>
+Reads 4 bytes from selector 4 and returns 0 if they begin with “2.0”. All other functions assume protocol 2.0; <code>Camera::open</code> only creates the settings worker when this check passes.</div>
+
+<h2>5.4 Thermometry record (selector 3 / sub 1)</h2>
+<table>
+<tr><th>Offset</th><th>Size</th><th>Field</th><th>Used by app</th></tr>
+<tr><td>0x00</td><td>1</td><td>channel</td><td>set to 1</td></tr>
+<tr><td>0x01–0x05</td><td>1 each</td><td>enabled; show max/min/avg; unit (1 = °C)</td><td>preserved</td></tr>
+<tr><td>0x06</td><td>1</td><td>range: 2 normal, 3 high</td><td><b>written</b> when range ≠ auto</td></tr>
+<tr><td>0x07–0x0F</td><td>—</td><td>calibration coefficient enable + value; window temperature</td><td>preserved</td></tr>
+<tr><td>0x10</td><td>4</td><td>emissivity × 100</td><td><b>read/written</b></td></tr>
+<tr><td>0x14</td><td>1</td><td>distance unit (2 = cm)</td><td><b>written as 2</b></td></tr>
+<tr><td>0x15</td><td>4</td><td>distance</td><td><b>read/written</b></td></tr>
+<tr><td>0x19–0x43</td><td>—</td><td>reflection, overlays, alarms, optics, range limits</td><td>preserved</td></tr>
+<tr><td>0x44</td><td>1</td><td>automatic range (1 = on)</td><td><b>read/written</b></td></tr>
+<tr><td>0x45–0x4A</td><td>—</td><td>humidity, transmission mode, shift</td><td>preserved</td></tr>
+<tr><td>0x4B</td><td>1</td><td>environment-temperature enable</td><td><b>written as 2</b> (as the app does)</td></tr>
+<tr><td>0x4C</td><td>4</td><td>environment temperature, (°C + 100) × 100</td><td><b>read/written</b></td></tr>
+<tr><td>0x50</td><td>1</td><td>reserved (not returned by the camera)</td><td>sent as 0</td></tr>
+</table>
+<p>The complete field list is in <code>docs/PROTOCOL.md</code>.</p>
+
+<div class="warn"><b>Commands deliberately not implemented:</b> firmware upgrade (selector 16), expert/factory calibration (selector 3, sub 0x10 and 0x11) and raw serial passthrough (selector 1, sub 0x18). They exist on the camera, but a mistake could damage it, and the official app does not use them during normal operation. Palette writes and automatic-shutter configuration are also omitted, because the official app never sends the former and does the latter through the serial passthrough.</div>
+
+<!-- ================================================================== 6 -->
+<h1 id="s6">6. Camera module — <code>camera.h</code> / <code>camera.cpp</code></h1>
+<h2>6.1 Types</h2>
+<div class="fn"><span class="where">camera.h</span><div class="sig">struct thermal::Settings</div>
+The user-visible camera settings. Defaults are placeholders replaced by the first read.
+<table>
+<tr><th>Field</th><th>Type</th><th>Unit / range</th><th>Wire representation</th></tr>
+<tr><td><code>emissivity</code></td><td>int</td><td>× 100, 1–100</td><td>u32 @0x10</td></tr>
+<tr><td><code>distance</code></td><td>int</td><td>cm, 30–2000 in the UI</td><td>u32 @0x15, unit byte 2</td></tr>
+<tr><td><code>contrast</code></td><td>int</td><td>0–100</td><td>selector 2 / sub 2</td></tr>
+<tr><td><code>detail</code></td><td>int</td><td>0–100</td><td>enhancement byte 7</td></tr>
+<tr><td><code>range</code></td><td>int</td><td>0 auto, 1 normal, 2 high</td><td>auto → @0x44 = 1; otherwise @0x44 = 0 and @0x06 = 2 or 3</td></tr>
+<tr><td><code>env</code></td><td>double</td><td>°C, −20 to 60 in the UI</td><td>u32 @0x4C = round((env + 100) × 100)</td></tr>
+</table></div>
+
+<div class="fn"><span class="where">camera.h</span><div class="sig">struct thermal::DeviceInfo</div>
+Strings from device information (firmware, hardware, type, module serial, module id, device id) and the raw product-record JSON (<code>factory_json</code>).</div>
+
+<h2>6.2 Class <code>Controls</code> — settings worker</h2>
+<p><b>Responsibility.</b> Own all settings traffic for one open camera, so the GUI never blocks on USB, and turn an arbitrary stream of user changes into the minimal sequence of commands.</p>
+
+<h3>State (all guarded by <code>mu_</code>)</h3>
+<table>
+<tr><th>Member</th><th>Meaning</th></tr>
+<tr><td><code>cam_</code></td><td>Settings as last read back from the camera</td></tr>
+<tr><td><code>want_</code></td><td>Settings the user wants (what the UI shows)</td></tr>
+<tr><td><code>have_</code></td><td>Initial read succeeded; controls may be enabled</td></tr>
+<tr><td><code>busy_</code></td><td>A command is in flight</td></tr>
+<tr><td><code>shutter_</code></td><td>A shutter has been requested</td></tr>
+<tr><td><code>quit_</code></td><td>Destructor asked the worker to stop</td></tr>
+<tr><td><code>msg_</code></td><td>Result of the last command, for the Readings panel</td></tr>
+<tr><td><code>info_</code></td><td>DeviceInfo, filled once</td></tr>
+</table>
+<p><code>worker_</code> is declared last so that it is constructed after every member it uses.</p>
+
+<h3>Public interface</h3>
+<div class="fn"><span class="where">camera.cpp:14–29</span><div class="sig">Controls(h) · ~Controls() · ready() · shown() · message() · info() · change(fn) · shutter()</div>
+<ul>
+<li><b>Constructor</b> starts the worker thread running <code>run()</code>. <b>Destructor</b> sets <code>quit_</code>, notifies, and joins — so it waits for a command in progress (at most about half a second).</li>
+<li><code>shown()</code> returns <code>want_</code>, so the UI reflects the user's intent immediately, before the camera confirms.</li>
+<li><code>message()</code> returns “sending...” while <code>busy_</code> or while <code>pending()</code>, otherwise <code>msg_</code>.</li>
+<li><code>change(fn)</code> (template, header) applies <i>fn</i> to <code>want_</code> under the lock and notifies the worker. It is ignored until <code>have_</code>, so nothing can be sent before the real values are known.</li>
+<li><code>shutter()</code> sets <code>shutter_</code> and notifies.</li>
+</ul></div>
+
+<div class="fn"><span class="where">camera.cpp:31</span><div class="sig">bool Controls::pending() const</div>
+True when <code>have_</code> and any field of <code>want_</code> differs from <code>cam_</code>. Caller must hold <code>mu_</code>.</div>
+
+<div class="fn"><span class="where">camera.cpp:37</span><div class="sig">static std::string result(const char *what, int st)</div>
+Formats a status: “<i>what</i>: ok”, “error, <i>what</i>: transfer failed” (st &lt; 0) or “error, <i>what</i>: camera status 0x<i>NN</i>”. Messages starting with “error” cause a rollback (below).</div>
+
+<div class="fn"><span class="where">camera.cpp:45</span><div class="sig">bool Controls::read_state(Settings &amp;s)</div>
+Reads the thermometry record, contrast and enhancement record and decodes them into <i>s</i>. Returns false only if the thermometry read fails; contrast or detail failures yield −1 for that field.</div>
+
+<h3><code>run()</code> — the worker algorithm</h3>
+<pre>1. read DeviceInfo (hik_get_device_info) and product JSON (hik_get_manage)        — failures leave fields empty
+2. read_state(s); on failure: msg_ = "could not read camera settings", return       — controls stay disabled
+3. cam_ = want_ = s; have_ = true; msg_ = "ready"
+4. loop:
+     wait until quit_ or shutter_ or pending()
+     if quit_: return
+     snapshot w = want_, s = cam_, take shutter_; busy_ = true                       — lock released
+     if shutter:                       send hik_shutter
+     else if emissivity/distance/env/range differ:
+                                       read thermometry record, patch 7 fields, write it
+     else if contrast differs:         hik_set_contrast
+     else if detail differs:           read enhancement record, patch byte 7, write it
+     read_state(now)                                                                  — read back
+     lock; busy_ = false; msg_ = result
+     if read ok: cam_ = now
+     if result is an error:            want_ = cam_                                  — roll back
+     else if read ok and not shutter:  for each field: if want_.f == w.f then want_.f = cam_.f</pre>
+<p><b>Coalescing.</b> Because the worker always sends the <i>difference</i> between the newest <code>want_</code> and <code>cam_</code>, dragging a slider through 50 values while one command is in flight results in only one further command carrying the final value. Commands are never queued.</p>
+<p><b>Ordering.</b> At most one command per loop iteration, in fixed priority: shutter, thermometry group, contrast, detail. Remaining differences are handled on following iterations.</p>
+<p><b>Last step — reconciling.</b> For each field whose wanted value is unchanged since the snapshot, <code>want_</code> adopts the camera's value (which may be rounded or clamped by the camera). Fields the user changed again during the transfer keep the newer request, so <code>pending()</code> stays true and they are sent next.</p>
+
+<h2>6.3 Class <code>Camera</code> — connection and frames</h2>
+<div class="fn"><span class="where">camera.cpp:147</span><div class="sig">bool Camera::open(std::string &amp;error)</div>
+<ol>
+<li><code>close()</code> any previous connection; clear <code>needs_admin_</code>.</li>
+<li><code>uvc_init</code> → error “Could not start the USB video library.”</li>
+<li><code>uvc_find_device(0x2BDF, 0x0102)</code> → “Camera not found. Is it plugged in?”</li>
+<li><code>uvc_open</code>. On failure: if not running as root (<code>geteuid() != 0</code>) set <code>needs_admin_</code> and report that administrator permission is needed; otherwise report the device as busy.</li>
+<li><code>uvc_get_stream_ctrl_format_size(YUYV, 8642, 8, 25)</code> → “did not offer its temperature video format”.</li>
+<li><code>uvc_start_streaming(on_frame, this)</code> → “Could not start the video stream.”</li>
+<li><code>hik_check_version</code>: if “2.0”, create <code>Controls</code>; otherwise succeed with a warning that settings are disabled.</li>
+</ol>
+Each failure path calls <code>close()</code> so no partial state remains.</div>
+
+<div class="fn"><span class="where">camera.cpp:171</span><div class="sig">void Camera::close()</div>
+Order matters: first <code>controls_.reset()</code> (joins the worker so no control transfer is in flight), then <code>uvc_stop_streaming</code> and <code>uvc_close</code>, then <code>uvc_exit</code>. Safe to call repeatedly; called by the destructor.</div>
+
+<div class="fn"><span class="where">camera.cpp:139</span><div class="sig">static void Camera::on_frame(uvc_frame_t *f, void *self)</div>
+libuvc callback on its streaming thread. Ignores frames of the wrong size; otherwise copies under <code>mu_</code> and increments <code>seq_</code>. The copy (≈ 135 KB) is the only work done, keeping the callback short.</div>
+
+<div class="fn"><span class="where">camera.cpp:177</span><div class="sig">bool Camera::latest(std::vector&lt;uint8_t&gt; &amp;out, uint64_t &amp;seen)</div>
+Returns false without locking if <code>seq_ == seen</code>. Otherwise copies the frame under <code>mu_</code> and updates <i>seen</i>. Frames that arrive between two ticks are skipped; only the newest is shown.</div>
+
+<!-- ================================================================== 7 -->
+<h1 id="s7">7. Rendering module — <code>render.h</code> / <code>render.cpp</code></h1>
+<p>Pure functions over OpenCV matrices, independent of Qt. Everything the user can change about drawing is in <code>View</code>; everything computed for display is returned in <code>Stats</code>.</p>
+
+<h2>7.1 Types and constants</h2>
+<table>
+<tr><th>Name</th><th>Value / fields</th><th>Purpose</th></tr>
+<tr><td><code>kPicture</code></td><td>720</td><td>Rendered picture side in pixels</td></tr>
+<tr><td><code>kBar</code></td><td>70</td><td>Colour-bar width</td></tr>
+<tr><td><code>kWideScale</code></td><td>0.75</td><td>Picture scale in wide-frame mode</td></tr>
+<tr><td><code>Palette</code></td><td><code>{name, map}</code></td><td><code>map</code> ≥ 0 is an OpenCV colormap; −1 white hot; −2 black hot</td></tr>
+<tr><td><code>kPalettes</code></td><td>Rainbow (JET), Turbo, Iron (INFERNO), Hot, Plasma, White hot, Black hot</td><td>Index stored in <code>View::palette</code></td></tr>
+<tr><td><code>View</code></td><td>palette, camera_image, tisr, auto_range, manual_lo/hi, sharpen, outlines, wide, markers, trim, smoothing, pins</td><td>Display state (never sent to the camera)</td></tr>
+<tr><td><code>Stats</code></td><td>bar_lo/hi, tmin, tmax, tcenter, pmin, pmax</td><td>Outputs for the Readings panel and colour bar</td></tr>
+</table>
+
+<h2>7.2 Helper functions</h2>
+<div class="fn"><span class="where">render.cpp:30–58</span><div class="sig">fmt(...) · text(img, s, p, scale) · label(img, s, x, y) · percentile(m, p) · colourise(grey, map)</div>
+<ul>
+<li><code>fmt</code>: <code>printf</code>-style formatting into a <code>std::string</code> (128-byte buffer).</li>
+<li><code>text</code>: draws text twice — black, 4 px thick, then white, 2 px — so it is legible on any colour.</li>
+<li><code>label</code>: places a reading 10 px right of and 8 px above a point, clamped to stay inside the picture.</li>
+<li><code>percentile</code>: copies the matrix to a vector and uses <code>std::nth_element</code> (O(n)) to find the value at rank round(p/100 × (n−1)).</li>
+<li><code>colourise</code>: grey → BGR via <code>applyColorMap</code>, plain grey, or inverted grey.</li>
+</ul></div>
+
+<div class="fn"><span class="where">render.cpp:64–84</span><div class="sig">temperatures(raw, v) · picture_to_grid(v, x, y, cell) · camera_picture(frame)</div>
+<ul>
+<li><code>temperatures</code>: section 4.2.</li>
+<li><code>picture_to_grid</code>: undoes the wide-frame transform if active, rejects points outside [0, 720), then cell = min(⌊x/7.5⌋, 95).</li>
+<li><code>camera_picture</code>: views the last 115,200 bytes as a 240 × 240 two-channel 8-bit matrix (Y,U / Y,V pairs) and extracts channel 0 — the brightness of every pixel — as a new matrix.</li>
+</ul></div>
+
+<h2>7.3 <code>render()</code> pipeline</h2>
+<div class="fn"><span class="where">render.cpp:86</span><div class="sig">cv::Mat render(const std::vector&lt;uint8_t&gt; &amp;frame, const cv::Mat &amp;raw, const View &amp;v, Stats &amp;st, const cv::Mat *enhanced = nullptr)</div>
+<b>Inputs:</b> the raw frame (for the camera picture), <i>raw</i> = 96 × 96 smoothed codes (CV_32F), the view, and optionally a super-resolved picture. <b>Output:</b> 790 × 720 BGR.</div>
+<ol>
+<li><b>Temperatures.</b> t = temperatures(raw, v); ts = Gaussian blur of t with σ = 0.8 cells (reduces blockiness for colouring and gradients). <code>minMaxLoc</code> fills tmin, tmax, pmin, pmax; tcenter = t(48, 48).</li>
+<li><b>Grey picture.</b>
+  <ul>
+  <li><i>Camera image:</i> resize the enhanced picture to 720 with <code>INTER_AREA</code> if supplied, else the 240 × 240 camera picture with <code>INTER_CUBIC</code>. Colour-bar range = [tmin, tmax]. (The camera's grey scale is monotonic but not linear in temperature, so the bar only indicates the extremes.)</li>
+  <li><i>Temperature map:</i> range = 1st–99th percentile of t if auto, else [manual_lo, manual_hi]; span forced to at least 3 °C (auto) or 0.5 °C (manual) so sensor noise is not stretched into full colour. Map linearly: g = saturate((ts − lo) × 255/(hi − lo)) as 8-bit, then resize to 720 with <code>INTER_LANCZOS4</code>.</li>
+  </ul></li>
+<li><b>Sharpen</b> (optional): unsharp mask, up = 1.5·up − 0.5·GaussianBlur(up, σ = 9).</li>
+<li><b>Palette:</b> <code>colourise</code>.</li>
+<li><b>Outlines</b> (temperature map only): Sobel gradients of ts, magnitude, resized to 720 (cubic); threshold th = max(90th percentile, 0.6); binary mask blurred with σ = 1.2; blend α = 0.45 × mask towards white: out = img × (1 − α) + 255 × α.</li>
+<li><b>Markers:</b> white cross (size 14, thickness 2) and label at the centre of the hottest and coldest cells.</li>
+<li><b>Pins:</b> white circle (radius 6) and live label at each pinned cell.</li>
+<li><b>Wide frame</b> (optional): shrink to 540 × 540 (<code>INTER_AREA</code>), centre on a grey (40) canvas, draw a light border.</li>
+<li><b>Colour bar:</b> a 720 × 70 ramp from 255 (top) to 0, coloured with the same palette, concatenated on the right; bar_hi and bar_lo printed at its top and bottom.</li>
+</ol>
+<p>Typical cost on the development machine is a few milliseconds per frame, well within the 40 ms frame interval.</p>
+
+<!-- ================================================================== 8 -->
+<h1 id="s8">8. Super-resolution module — <code>upscaler.h</code> / <code>upscaler.cpp</code></h1>
+<h2>8.1 Purpose and model</h2>
+<p>Provides the TISR option. The TopInfrared app's TISR runs entirely on the phone (Medium = a 2× filter, High = a 4× ESRGAN network); nothing is sent to the camera. Thermal Viewer uses the open <b>Real-ESRGAN general x4 v3</b> model (SRVGGNetCompact, 1.2 M parameters, BSD-3-Clause), exported to ONNX (<code>models/realesr-general-x4v3.onnx</code>, SHA-256 <code>924ebad6…49df8d5</code>). Contract: input float32 [1, 3, h, w] RGB in 0–1; output [1, 3, 4h, 4w].</p>
+
+<h2>8.2 State machine</h2>
+<pre>Off ──setEnabled(true), first time──► Loading ──model loaded──► Ready
+                                         │                       │
+                                         └──load error──► Failed ◄──inference exception
+state() reports Off whenever enabled_ is false, whatever the internal state.</pre>
+
+<h2>8.3 Functions</h2>
+<div class="fn"><span class="where">upscaler.cpp:19–36</span><div class="sig">Upscaler(model_path) · ~Upscaler() · setEnabled(bool)</div>
+The constructor only stores the path. <code>setEnabled(true)</code> starts the worker the first time (the model is loaded lazily, so users who never enable TISR pay nothing). <code>setEnabled(false)</code> clears pending input and the last result so stale images are not shown later; the worker and loaded model are kept. The destructor sets <code>quit_</code>, notifies and joins.</div>
+
+<div class="fn"><span class="where">upscaler.cpp:38–48</span><div class="sig">void submit(const cv::Mat &amp;grey) · bool result(cv::Mat &amp;out)</div>
+<code>submit</code> clones the picture into <code>pending_</code>, replacing any picture not yet processed (latest-wins; nothing queues). Ignored when disabled or failed. <code>result</code> returns the newest 960 × 960 output (shared reference-counted <code>cv::Mat</code>; the worker always assigns a new matrix so this is safe).</div>
+
+<div class="fn"><span class="where">upscaler.cpp:52</span><div class="sig">std::string status()</div>
+“off”, “loading the model...”, “unavailable: …”, “starting...”, or “on, <i>N</i> pictures/s” where N = 1000 / (exponentially averaged inference time, weight 0.2).</div>
+
+<div class="fn"><span class="where">upscaler.cpp:67</span><div class="sig">void run()</div>
+<ol>
+<li><code>cv::dnn::readNetFromONNX</code>; on exception or empty network → Failed with a message.</li>
+<li>Loop: wait for <code>pending_</code> or quit; take the picture; grey → RGB; <code>blobFromImage</code> with scale 1/255; <code>forward()</code>; average the three output channels (identical for grey input) and scale ×255 with saturation to 8-bit; store as <code>result_</code> if still enabled; update timing.</li>
+<li>Any exception during inference → Failed; the worker exits.</li>
+</ol>
+Measured ≈ 190–210 ms per 240 × 240 picture on an 8-core Intel i7-10700K CPU (≈ 5 pictures/s). The OpenCL target was tried and is not supported by OpenCV 5's new DNN engine for this model.</div>
+
+<div class="note">TISR changes only the appearance of the camera image. Temperatures, markers, pins and the cursor still come from the 96 × 96 grid and update at full frame rate; the picture lags the readings by up to about 200 ms while TISR is on.</div>
+
+<!-- ================================================================== 9 -->
+<h1 id="s9">9. Picture widget — <code>imageview.h</code> / <code>imageview.cpp</code></h1>
+<p>A <code>QWidget</code> subclass that draws the latest rendered image, scaled to fit while keeping proportions, centred on a dark (24, 24, 24) background. Before the first frame it shows centred, word-wrapped placeholder text. Mouse tracking is on; minimum size 400 × 380.</p>
+<div class="fn"><span class="where">imageview.cpp</span><div class="sig">setImage(img) · setPlaceholder(text) · image() · target() · toImage(p, x, y) · paintEvent · mouseMoveEvent · mousePressEvent · leaveEvent</div>
+<ul>
+<li><code>target()</code>: the image size scaled with <code>Qt::KeepAspectRatio</code> to the widget, centred: left = (W − w)/2, top = (H − h)/2.</li>
+<li><code>toImage()</code>: if the point lies in <code>target()</code>, x = (px − left) × imageWidth / w (same for y); otherwise false.</li>
+<li>Signals: <code>hovered(x, y)</code> on movement inside the picture, <code>left()</code> on movement outside or when the mouse leaves, <code>clicked(x, y)</code> on a left-button press inside.</li>
+<li><code>paintEvent</code> uses smooth pixmap transformation.</li>
+</ul>
+Coordinates emitted are in rendered-image pixels (0–790 × 0–720); <code>MainWindow</code> discards x ≥ 720 (the colour bar) and converts the rest with <code>picture_to_grid</code>.</div>
+
+<!-- ================================================================== 10 -->
+<h1 id="s10">10. Main window — <code>mainwindow.h</code> / <code>mainwindow.cpp</code></h1>
+<h2>10.1 Layout</h2>
+<pre>┌──────────────────────── QMainWindow (1180 × 820) ───────────────────────────────┐
+│ Menu bar:  File   Options   About                                               │
+│ ┌──────────── QSplitter (horizontal, 800 : 380) ──────────────────────────────┐ │
+│ │ ImageView (stretch 1)                      │ QScrollArea (min 360 px)       │ │
+│ │  picture + colour bar                      │  ├ Readings  (QGroupBox)       │ │
+│ │                                            │  ├ Display   (QGroupBox)       │ │
+│ │                                            │  └ Camera    (QGroupBox)       │ │
+│ └────────────────────────────────────────────┴────────────────────────────────┘ │
+│ Status bar                                                                      │
+└─────────────────────────────────────────────────────────────────────────────────┘</pre>
+<p>A <code>QSplitter</code> is used instead of a <code>QDockWidget</code>: the dock's title-bar buttons load PNG icons, which triggers a libpng version mismatch in the Homebrew Qt build (section 18). Options &gt; Show Side Panel (Cmd-B) toggles the panel's visibility.</p>
+
+<h2>10.2 The refresher pattern</h2>
+<p>Every control is created together with a small lambda (a “refresher”) stored in <code>refreshers_</code>. <code>refreshUi()</code> runs all of them at the end of every tick and whenever a settings window opens. Each refresher:</p>
+<ul>
+<li>reads the authoritative value (from <code>view_</code>, or <code>Controls::shown()</code>);</li>
+<li>updates the control inside a <code>QSignalBlocker</code>, so programmatic updates never fire change handlers;</li>
+<li>updates its enabled state (e.g. temperature-map-only options, camera controls before <code>ready()</code>);</li>
+<li>for sliders, skips the value update while the user is dragging (<code>isSliderDown()</code>).</li>
+</ul>
+<p>Consequences: the side panel, the menus, the keyboard shortcuts and the separate Display/Camera Settings windows (which build second copies of the same groups) always agree; and camera values confirmed or corrected by the camera appear automatically. The cost is negligible (a few dozen cheap lambdas every 15 ms).</p>
+
+<h2>10.3 Construction</h2>
+<div class="fn"><span class="where">mainwindow.cpp:64</span><div class="sig">MainWindow::MainWindow(QWidget *parent)</div>
+<ol>
+<li>Locates the TISR model in <code>../Resources/models</code> (app bundle), <code>../models</code> or <code>./models</code> relative to the executable, and creates the <code>Upscaler</code>.</li>
+<li>Creates the <code>ImageView</code> and connects its signals: hover → <code>cursor_cell_</code>/<code>cursor_valid_</code>; leave → invalid; click → append to <code>view_.pins</code>.</li>
+<li>Builds the side panel and splitter, then the menus (which need the side panel for the show/hide action).</li>
+<li>Starts the 15 ms timer connected to <code>tick()</code>.</li>
+</ol>
+The camera is not opened here; <code>main()</code> schedules <code>connectCamera()</code> once the event loop runs, so the window appears first.</div>
+
+<h2>10.4 Building controls</h2>
+<div class="fn"><span class="where">mainwindow.cpp:115</span><div class="sig">QSlider *addSlider(form, title, tip, min, max, step, text, get, set, enabled = nullptr, camera = false)</div>
+Creates a row “title | slider | value label”, sets the tooltip on all three, single step = <i>step</i>, page step = 5 × <i>step</i>. On <code>valueChanged</code>, the value is snapped to the step grid (min + round((v − min)/step) × step), shown via <i>text</i>, and passed to <i>set</i> immediately. Its refresher enables it per <i>enabled</i> (and, if <i>camera</i>, only when <code>Controls::ready()</code>) and syncs the value from <i>get</i>.</div>
+
+<div class="fn"><span class="where">mainwindow.cpp:154</span><div class="sig">QGroupBox *buildDisplayGroup()</div>
+<table>
+<tr><th>Control</th><th>Type</th><th>Range / step</th><th>Bound to</th><th>Enabled when</th></tr>
+<tr><td>Picture</td><td>combo</td><td>Camera image / Temperature map</td><td><code>view_.camera_image</code></td><td>always</td></tr>
+<tr><td>Palette</td><td>combo</td><td>7 entries</td><td><code>view_.palette</code></td><td>always</td></tr>
+<tr><td>TISR</td><td>combo</td><td>Off / High (AI x4)</td><td><code>setTisr()</code></td><td>camera image</td></tr>
+<tr><td>Automatic colour range</td><td>check</td><td>—</td><td><code>view_.auto_range</code></td><td>temperature map</td></tr>
+<tr><td>Range from / to</td><td>slider</td><td>−20…150 / −19…200 °C, 1</td><td><code>manual_lo/hi</code> (kept ≥ 1 °C apart)</td><td>temperature map, auto off</td></tr>
+<tr><td>Smoothing</td><td>slider</td><td>0…90 %, 5</td><td><code>view_.smoothing</code></td><td>always</td></tr>
+<tr><td>Reading trim</td><td>slider</td><td>−10.0…+10.0 °C, 0.1</td><td><code>view_.trim</code></td><td>always</td></tr>
+<tr><td>Sharpen, Hottest/coldest markers, Wide frame</td><td>check</td><td>—</td><td><code>view_</code> fields</td><td>always</td></tr>
+<tr><td>Outlines</td><td>check</td><td>—</td><td><code>view_.outlines</code></td><td>temperature map</td></tr>
+<tr><td>Clear pinned points</td><td>button</td><td>—</td><td><code>view_.pins.clear()</code></td><td>always</td></tr>
+</table></div>
+
+<div class="fn"><span class="where">mainwindow.cpp:233</span><div class="sig">QGroupBox *buildCameraGroup()</div>
+All controls call <code>cameraChange()</code>, which forwards to <code>Controls::change()</code>; all are enabled only when the camera's settings are known.
+<table>
+<tr><th>Control</th><th>Type</th><th>Range / step</th><th>Settings field</th></tr>
+<tr><td>Emissivity</td><td>slider</td><td>0.01…1.00, 0.01</td><td><code>emissivity</code></td></tr>
+<tr><td>Material</td><td>combo</td><td>13 entries, first “Default: circuit board (0.95)”</td><td><code>emissivity</code></td></tr>
+<tr><td>Distance</td><td>slider</td><td>30 cm…20 m, 10 cm</td><td><code>distance</code></td></tr>
+<tr><td>Room temperature</td><td>slider</td><td>−20.0…60.0 °C, 0.5</td><td><code>env</code></td></tr>
+<tr><td>Range</td><td>combo</td><td>Automatic / Normal / High</td><td><code>range</code></td></tr>
+<tr><td>Contrast, Detail</td><td>slider</td><td>0…100, 1</td><td><code>contrast</code>, <code>detail</code></td></tr>
+<tr><td>Shutter (recalibrate)</td><td>button</td><td>—</td><td><code>Controls::shutter()</code></td></tr>
+</table>
+<b>Material list logic.</b> A shared <code>picked</code> index remembers the user's last choice. The refresher shows: the picked entry if its emissivity equals the current value (several materials share values, e.g. 0.92 and 0.90); else the first entry with that value; else no selection (index −1), which displays the placeholder “Choose a material...”. It does not touch the list while its popup is open.</div>
+
+<div class="fn"><span class="where">mainwindow.cpp:318–372</span><div class="sig">buildReadoutGroup() · buildSidePanel() · showDialog(dlg, title, build)</div>
+<code>buildReadoutGroup</code> creates label rows (Cursor, Hottest, Coldest, Centre, Frame rate, TISR, Camera), each with a tooltip. <code>buildSidePanel</code> stacks the three groups in a scroll area without a horizontal scrollbar. <code>showDialog</code> lazily creates a non-modal dialog containing a <i>new</i> instance of a group (via a pointer to the build member function) with a Close button; its controls stay synchronised by their own refreshers.</div>
+
+<h2>10.5 Menus and shortcuts</h2>
+<div class="fn"><span class="where">mainwindow.cpp:374</span><div class="sig">void buildMenus()</div>
+All actions use <code>QAction::NoRole</code> (except Quit) so macOS does not move items into the application menu. Tooltips are also set as status tips (shown in the status bar while hovering a menu item).
+<table>
+<tr><th>Menu</th><th>Items</th></tr>
+<tr><td>File</td><td>Open Capture… (Cmd-O) · Connect Camera · Restart as Administrator… (hidden when already root) · Save Snapshot… (Cmd-S) · Save Temperatures as CSV… (Shift-Cmd-S) · Thermal Viewer Help (Cmd-?) · Quit (Cmd-Q)</td></tr>
+<tr><td>Options</td><td>Picture ▸ Camera Image (V toggles) / Temperature Map · Palette ▸ seven entries, Next Palette (P) · Automatic Colour Range (A) · Sharpen (S) · Outlines (E) · Hottest/Coldest Markers (H) · Wide Frame (G) · TISR (U) · Shutter (T) · Clear Pinned Points (C) · Display Settings… · Camera Settings… · Show Side Panel (Cmd-B)</td></tr>
+<tr><td>About</td><td>About Thermal Viewer… · Camera Information… · Thermal Viewer Help · Third-Party Licences… · About Qt…</td></tr>
+</table>
+Additional window-wide <code>QShortcut</code>s without menu items: <code>, .</code> emissivity ±1; <code>- =</code> distance ±10 cm; <code>9 0</code> room temperature ±1 °C; <code>R</code> range cycle; <code>K L</code> contrast ±5; <code>N M</code> detail ±10; <code>[ ]</code> trim ±0.5 °C; <code>Q</code> quit. Each camera shortcut clamps to the same limits as the sliders.</div>
+
+<h2>10.6 The update loop</h2>
+<div class="fn"><span class="where">mainwindow.cpp:536</span><div class="sig">void MainWindow::tick()</div>
+<ol>
+<li><b>Acquire.</b> In playback mode, advance to the next file frame every ≥ 40 ms (25 fps, looping). Otherwise <code>camera_.latest()</code>.</li>
+<li><b>Smooth</b> (only when a new frame arrived). Per pixel:
+<pre>w   = clamp(|cur − ema| / 64, 1 − smoothing, 1)        // change in °C, bounded
+ema = w · cur + (1 − w) · ema</pre>
+A steady pixel uses the minimum weight 1 − smoothing (default 0.35: noise averaged over roughly three frames); a pixel that changes by 1 °C or more uses weight 1 and follows immediately, so motion leaves no trails. The first frame initialises <code>ema_</code>.</li>
+<li><b>Convert</b> to °C: <code>temps_</code>.</li>
+<li><b>TISR</b>: when on and in camera-image mode, submit <code>camera_picture(frame_)</code> and fetch the newest result.</li>
+<li><b>Render</b> and display: <code>QImage(…, Format_BGR888).copy()</code> (deep copy, because the OpenCV buffer is temporary).</li>
+<li><b>Frame rate</b>: frames counted over ≥ 1 s windows.</li>
+<li><b>Readings</b>: cursor (if valid), hottest, coldest, centre, fps; TISR status; camera status (“playing a saved capture”, “not connected”, “settings unavailable”, or <code>Controls::message()</code>).</li>
+<li><code>refreshUi()</code>.</li>
+</ol></div>
+
+<h2>10.7 Camera connection and privileges</h2>
+<div class="fn"><span class="where">mainwindow.cpp:486</span><div class="sig">void connectCamera()</div>
+Calls <code>Camera::open</code>. On success shows “Waiting for the camera...” until the first frame. On failure shows the error as placeholder and in the status bar; if <code>needs_admin()</code>, presents a dialog offering <b>Restart as Administrator</b>.</div>
+
+<div class="fn"><span class="where">mainwindow.cpp:513</span><div class="sig">void restartAsAdmin()</div>
+Builds a shell command that starts this same executable in the background with <code>SUDO_USER</code>, <code>SUDO_UID</code> and <code>SUDO_GID</code> set to the real user, then runs it through
+<pre>osascript -e 'do shell script "&lt;command&gt;" with prompt "…" with administrator privileges'</pre>
+which shows the standard macOS password dialog. Quoting is done in two layers: each argument is single-quoted for the shell (embedded <code>'</code> → <code>'\''</code>), then backslashes and double quotes are escaped for the AppleScript string. If <code>osascript</code> exits with 0 (the user authenticated), this instance closes the camera and quits; otherwise a status-bar message is shown.</div>
+
+<h2>10.8 Files</h2>
+<div class="fn"><span class="where">mainwindow.cpp:619–696</span><div class="sig">saveLocation · giveFileToUser · openCapture · loadCapture · writeImage · saveSnapshot · saveCsv</div>
+<ul>
+<li><code>saveLocation(name)</code>: the real user's Desktop when running as root (from <code>SUDO_USER</code> via <code>getpwnam</code>), else the current user's Desktop.</li>
+<li><code>giveFileToUser(path)</code>: <code>chown</code> to <code>SUDO_UID:SUDO_GID</code> when set, so files saved while running as root belong to the user.</li>
+<li><code>loadCapture(path)</code>: reads the whole file, splits it into frames, resets smoothing, <b>closes the camera</b>, and starts playback. File &gt; Connect Camera clears playback and reconnects.</li>
+<li><code>writeImage(img, path)</code> (static): converts the <code>QImage</code> to BGR888, wraps it as a <code>cv::Mat</code> without copying, and writes PNG/JPEG with <code>cv::imwrite</code>. Qt's own PNG writer cannot be used with the Homebrew Qt build (section 18).</li>
+<li><code>saveSnapshot</code>: saves the picture exactly as displayed (<code>ImageView::image()</code>), name <code>thermal-YYYYMMDD-HHMMSS.png</code>.</li>
+<li><code>saveCsv</code>: writes <code>temps_</code> (section 4.5).</li>
+</ul></div>
+
+<h2>10.9 Information dialogs</h2>
+<div class="fn"><span class="where">mainwindow.cpp:698–751</span><div class="sig">showHelp(page) · aboutApp() · cameraInfo()</div>
+<code>showHelp</code> creates the <code>HelpWindow</code> once and shows the requested page. <code>aboutApp</code> shows version, method, key list, model credit and the non-affiliation notice. <code>cameraInfo</code> parses <code>factory_json</code> with <code>QJsonDocument</code> and shows model, serial number, factory date, RN, GUID and the module's firmware, hardware, type, serial, module id and device id in a rich-text table (values HTML-escaped).</div>
+
+<!-- ================================================================== 11 -->
+<h1 id="s11">11. Help viewer — <code>helpwindow.h</code> / <code>helpwindow.cpp</code></h1>
+<p>A non-modal <code>QDialog</code> (760 × 820) with Back, Forward and Contents buttons above a <code>QTextBrowser</code>. Pages are plain HTML without images (no web engine is needed, and Qt's PNG loading is unreliable in this build).</p>
+<div class="fn"><span class="where">helpwindow.cpp</span><div class="sig">static QString helpFolder() · showPage(page) · openLink(url)</div>
+<ul>
+<li><code>helpFolder()</code> looks for <code>index.html</code> in, in order: <code>../Resources/help</code> (installed app), <code>../../../../docs/help</code> (app bundle inside <code>build/</code> → source tree), <code>../docs/help</code>.</li>
+<li><code>showPage</code> loads pages by absolute <code>file://</code> URL, so relative links resolve exactly as in a web browser — including <code>../licenses/*.html</code> generated during packaging.</li>
+<li><code>openLink</code>: <code>http</code>, <code>https</code> and <code>mailto</code> links open in the default browser — as the real user via <code>sudo -u $SUDO_USER /usr/bin/open</code> when running as root, so the browser never runs as root. Other links navigate inside the viewer. Automatic link following is disabled (<code>setOpenLinks(false)</code>) so every link goes through this function.</li>
+</ul></div>
+<h3>Help pages (<code>docs/help/</code>)</h3>
+<table>
+<tr><th>File</th><th>Topic</th></tr>
+<tr><td>index.html</td><td>Contents and quick start</td></tr>
+<tr><td>start.html</td><td>Installing, supported camera, the administrator prompt, working without a camera</td></tr>
+<tr><td>window.html</td><td>Window layout and menus</td></tr>
+<tr><td>readings.html</td><td>Reading temperatures, accuracy advice, smoothing</td></tr>
+<tr><td>picture.html</td><td>Display settings including TISR</td></tr>
+<tr><td>camera.html</td><td>Camera settings and what is never sent</td></tr>
+<tr><td>files.html</td><td>Snapshots, CSV, captures</td></tr>
+<tr><td>keys.html</td><td>All shortcuts</td></tr>
+<tr><td>troubleshooting.html</td><td>Common problems</td></tr>
+<tr><td>licenses.html</td><td>Credits; replaced by a generated full list in packaged builds</td></tr>
+</table>
+
+<!-- ================================================================== 12 -->
+<h1 id="s12">12. Program entry — <code>main.cpp</code></h1>
+<div class="fn"><span class="where">main.cpp:28</span><div class="sig">int main(int argc, char **argv)</div>
+Creates the <code>QApplication</code> (name “Thermal Viewer”, version 1.0), parses options, shows the window, then either schedules <code>connectCamera()</code> (zero-delay timer, so the window paints first) or loads a capture.
+<table>
+<tr><th>Option</th><th>Effect</th></tr>
+<tr><td><i>(none)</i></td><td>Connect to the live camera</td></tr>
+<tr><td><code>--open FILE</code></td><td>Play a capture instead; no administrator rights needed</td></tr>
+<tr><td><code>--tisr</code></td><td>Start with TISR on</td></tr>
+<tr><td><code>--help-page PAGE</code></td><td>Open a help page at start</td></tr>
+<tr><td><code>--screenshot OUT</code></td><td>After 1.5 s (4 s with TISR) grab the window — or the help window if <code>--help-page</code> was given — save it via <code>writeImage</code>, and quit. Used for automated visual checks.</td></tr>
+</table></div>
+
+<!-- ================================================================== 13 -->
+<h1 id="s13">13. Concurrency and thread safety</h1>
+<table>
+<tr><th>Shared data</th><th>Writers</th><th>Readers</th><th>Protection</th></tr>
+<tr><td><code>Camera::frame_</code></td><td>libuvc thread</td><td>GUI (<code>latest</code>)</td><td><code>Camera::mu_</code></td></tr>
+<tr><td><code>Camera::seq_</code></td><td>libuvc thread</td><td>GUI</td><td><code>std::atomic</code> (read without lock as a fast check)</td></tr>
+<tr><td><code>Controls</code> state</td><td>GUI (<code>change</code>, <code>shutter</code>), worker</td><td>GUI (<code>shown</code>, <code>message</code>, <code>ready</code>, <code>info</code>), worker</td><td><code>Controls::mu_</code> + <code>cv_</code></td></tr>
+<tr><td>USB control channel</td><td>worker only (after construction)</td><td>—</td><td>single owner</td></tr>
+<tr><td><code>Upscaler</code> pending/result/state</td><td>GUI (<code>submit</code>, <code>setEnabled</code>), worker</td><td>GUI (<code>result</code>, <code>status</code>)</td><td><code>Upscaler::mu_</code> + <code>cv_</code></td></tr>
+<tr><td>Everything in <code>MainWindow</code></td><td>GUI</td><td>GUI</td><td>single thread</td></tr>
+</table>
+<ul>
+<li><b>No lock is held during USB transfers or inference.</b> The workers take snapshots under the lock, release it, do the slow work, then lock again to publish results. The GUI therefore never waits more than a few microseconds.</li>
+<li><b>Shutdown order:</b> <code>MainWindow::~MainWindow</code> stops the timer and calls <code>Camera::close()</code>, which joins the Controls worker before closing the device. The Upscaler is destroyed with the window and joins its worker (it may wait for one inference, ≤ ~0.2 s).</li>
+<li><b>Latest-wins everywhere:</b> frames (camera → GUI), pictures (GUI → upscaler) and settings (GUI → camera) all overwrite rather than queue, so no backlog can build up under load.</li>
+</ul>
+
+<!-- ================================================================== 14 -->
+<h1 id="s14">14. Error handling</h1>
+<table>
+<tr><th>Situation</th><th>Detection</th><th>Behaviour</th></tr>
+<tr><td>Camera not plugged in</td><td><code>uvc_find_device</code> fails</td><td>Placeholder and status message; File &gt; Connect Camera retries</td></tr>
+<tr><td>Not running as root</td><td><code>uvc_open</code> fails, <code>geteuid() ≠ 0</code></td><td>Dialog offering Restart as Administrator</td></tr>
+<tr><td>Camera in use by another process</td><td><code>uvc_open</code> fails as root</td><td>Message suggesting quitting other camera apps</td></tr>
+<tr><td>Protocol not 2.0</td><td><code>hik_check_version</code></td><td>Video works; camera controls stay disabled; status explains</td></tr>
+<tr><td>Initial settings read fails</td><td><code>read_state</code> false</td><td>Controls stay disabled; Readings &gt; Camera shows the reason</td></tr>
+<tr><td>Camera refuses a value</td><td>status byte ≠ 0</td><td>Message “error, …: camera status 0xNN”; UI rolls back to the camera's value</td></tr>
+<tr><td>USB transfer failure</td><td>libuvc returns &lt; 0</td><td>“transfer failed”; rollback</td></tr>
+<tr><td>Wrong-sized frame</td><td><code>data_bytes</code> check</td><td>Frame ignored</td></tr>
+<tr><td>Invalid capture file</td><td>size &lt; one frame</td><td>Warning dialog; nothing changes</td></tr>
+<tr><td>Save failure</td><td><code>imwrite</code>/<code>QFile</code> result</td><td>Warning dialog</td></tr>
+<tr><td>TISR model missing or failing</td><td>exception in <code>readNetFromONNX</code>/<code>forward</code></td><td>TISR status “unavailable: …”; picture falls back to normal rendering</td></tr>
+<tr><td>Help pages missing</td><td><code>helpFolder()</code> empty</td><td>Help window shows “Help not found”</td></tr>
+</table>
+
+<!-- ================================================================== 15 -->
+<h1 id="s15">15. Security and safety</h1>
+<h2>15.1 Root privileges</h2>
+<p>On macOS the system UVC driver owns the camera; libusb can only detach it as root. The application therefore runs as root while connected. Measures that limit the consequences:</p>
+<ul>
+<li>Elevation is explicit and uses the standard macOS authorization prompt (<code>osascript … with administrator privileges</code>); the app never stores or handles the password.</li>
+<li>The command passed to the shell contains only the app's own path and the user's name and ids, all quoted (section 10.7).</li>
+<li>Files saved while root are written to the real user's Desktop and <code>chown</code>ed to them.</li>
+<li>Web links from Help are opened as the real user, not as root.</li>
+<li>No network access is performed by the application.</li>
+</ul>
+<h2>15.2 Device safety</h2>
+<ul>
+<li>Only six commands are ever sent: thermometry write, contrast write, enhancement write, shutter, and the reads. All are commands the official app sends in normal use.</li>
+<li>Record writes are always read-modify-write, preserving unknown fields.</li>
+<li>Values are clamped in the UI to the ranges the official app allows (emissivity 0.01–1.00, distance ≥ 30 cm, etc.).</li>
+<li>Firmware, calibration and serial-passthrough commands are absent from the code base entirely (section 5).</li>
+</ul>
+<h2>15.3 Privacy</h2>
+<p>Camera Information displays the camera's serial numbers locally. Nothing is transmitted. The source tree contains no device-specific identifiers.</p>
+
+<!-- ================================================================== 16 -->
+<h1 id="s16">16. Build system</h1>
+<h2>16.1 Requirements</h2>
+<p>macOS 13+, Xcode command-line tools (Apple clang), CMake ≥ 3.21, and Homebrew packages <code>qt</code> (qtbase, qtsvg), <code>opencv</code> (core, imgproc, imgcodecs, dnn), <code>libuvc</code> (with libusb), <code>pkg-config</code>.</p>
+<h2>16.2 <code>CMakeLists.txt</code></h2>
+<ul>
+<li>C++17, AUTOMOC (for the <code>Q_OBJECT</code> classes), Release by default, <code>-Wall</code>.</li>
+<li>Homebrew prefixes added to <code>CMAKE_PREFIX_PATH</code>; <code>find_package(Qt6 Widgets)</code>, <code>find_package(OpenCV core imgproc imgcodecs dnn)</code>, <code>pkg_check_modules(libuvc)</code>.</li>
+<li>Target <code>thermal_viewer</code> is a <code>MACOSX_BUNDLE</code> with output name “Thermal Viewer”. Resources are attached as sources with <code>MACOSX_PACKAGE_LOCATION</code>: <code>AppIcon.icns</code> → <code>Resources</code>, the model and its note → <code>Resources/models</code>, <code>docs/help/*.html</code> → <code>Resources/help</code>.</li>
+<li><code>packaging/Info.plist.in</code> supplies the bundle id <code>org.thermalviewer.ThermalViewer</code>, version, icon, minimum macOS 13, high-resolution flag and copyright note.</li>
+</ul>
+<h2>16.3 Developer workflow</h2>
+<pre>cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j8
+sh run.sh              # configure if needed, build, then: sudo ./build/Thermal Viewer.app/Contents/MacOS/Thermal Viewer
+"build/Thermal Viewer.app/Contents/MacOS/Thermal Viewer" --open capture.bin   # without camera or sudo</pre>
+<p>The development build links against Homebrew's libraries in place; it runs only where those are installed. Packaging makes it self-contained.</p>
+
+<!-- ================================================================== 17 -->
+<h1 id="s17">17. Packaging, signing and distribution</h1>
+<h2>17.1 <code>package.sh</code></h2>
+<ol>
+<li>Read the version from <code>CMakeLists.txt</code>; configure and build; <b>delete the app bundle and rebuild it</b> so bundling always starts from a freshly linked executable (bundling rewrites load commands in place).</li>
+<li>Run <code>packaging/bundle.py</code> (17.2).</li>
+<li>Verify that no executable file in the bundle still references <code>/usr/local</code>, <code>/opt/homebrew</code>, <code>@rpath</code> or <code>@loader_path</code>; abort otherwise.</li>
+<li>Sign inside-out: every <code>.dylib</code>/<code>.so</code>, then each framework, then the app. With no identity, ad-hoc (<code>-s -</code>); with <code>SIGN_ID</code>, Developer ID with hardened runtime and secure timestamp. Verify with <code>codesign --verify --deep --strict</code>.</li>
+<li>Disk image: stage the app, an <code>/Applications</code> symlink and “Read Me First.txt”; <code>hdiutil create -format UDZO</code>; sign the DMG when an identity is given.</li>
+<li>Installer: <code>pkgbuild</code> with the app under <code>/Applications</code>, identifier <code>org.thermalviewer.ThermalViewer</code>; <code>productsign</code> when <code>INSTALLER_ID</code> is given.</li>
+<li>When <code>NOTARY_PROFILE</code> is set and signing is real: <code>xcrun notarytool submit --wait</code> and <code>xcrun stapler staple</code> for both files.</li>
+</ol>
+<h2>17.2 <code>packaging/bundle.py</code></h2>
+<p>A build-time Python script (the shipped app contains no Python) used instead of <code>macdeployqt</code>, which cannot resolve the <code>@rpath</code> references in this Homebrew Qt.</p>
+<div class="fn"><div class="sig">run · is_system · deps · rpaths · resolve · framework_of · bundle · fix · write_text_page · write_licences</div>
+<ul>
+<li><code>deps(binary)</code>: load commands from <code>otool -L</code>, excluding the binary's own id (<code>otool -D</code>).</li>
+<li><code>rpaths(binary)</code>: <code>LC_RPATH</code> entries parsed from <code>otool -l</code>.</li>
+<li><code>resolve(name, binary)</code>: system libraries → None; <code>@loader_path</code> relative to the original binary's directory; <code>@executable_path</code> relative to the app's <code>MacOS</code>; <code>@rpath</code> searched through the binary's rpaths then fallback directories (Homebrew Qt, Qt SVG, OpenCV, <code>/usr/local/lib</code>), never inside the app. Returns a real path.</li>
+<li><code>bundle(real, ref)</code>: copies once per real path. Frameworks are copied as whole <code>.framework</code> directories without headers, CMake files or debug variants; plain libraries are copied under the referenced file name. New install name: <code>@executable_path/../Frameworks/…</code>. Records the original path so the copy's own dependencies resolve against the original location, then recurses via <code>fix</code>.</li>
+<li><code>fix(target, new_id)</code>: one <code>install_name_tool</code> call per binary with <code>-id</code>, a <code>-change</code> for every non-system dependency, and <code>-delete_rpath</code> for absolute rpaths.</li>
+<li>Main flow: fix the executable; copy and fix the Qt plug-ins <code>platforms/libqcocoa</code> and <code>styles/libqmacstyle</code> into <code>PlugIns</code>; write <code>Resources/qt.conf</code> (<code>Plugins = PlugIns</code>); write licences.</li>
+<li><code>write_licences()</code>: maps every bundled library to its Homebrew Cellar package; asks <code>brew info --json=v2</code> for SPDX licence names and home pages; collects <code>LICENSE*</code>/<code>COPYING*</code>/<code>NOTICE*</code> files (plus LGPL-3.0 and GPL-3.0 texts for Qt from <code>packaging/licenses</code>); writes one HTML page per package (text escaped inside <code>&lt;pre&gt;</code>) into <code>Resources/licenses/</code> and regenerates <code>Resources/help/licenses.html</code> as an index.</li>
+</ul></div>
+<p>The current bundle contains 139 libraries from 39 Homebrew packages plus the model (about 186 MB). The largest contributors are OpenCV's DNN module and its dependencies (OpenVINO, OpenBLAS, the GCC runtime).</p>
+<h2>17.3 Signing status and distribution</h2>
+<ul>
+<li>Without an Apple Developer ID the app is ad-hoc signed: it runs on the build Mac, and elsewhere after Control-click &gt; Open.</li>
+<li>With a Developer ID and notarization, Gatekeeper accepts it everywhere. The environment variables <code>SIGN_ID</code>, <code>INSTALLER_ID</code> and <code>NOTARY_PROFILE</code> enable this without code changes.</li>
+<li>Qt is used under the LGPL 3 and is dynamically linked as replaceable frameworks; the licence page points to the Qt source.</li>
+</ul>
+
+<!-- ================================================================== 18 -->
+<h1 id="s18">18. Known limitations</h1>
+<table>
+<tr><th style="width:30%">Limitation</th><th>Detail and possible remedy</th></tr>
+<tr><td>Root required for the camera</td><td>Inherent to libusb on macOS. A future design could move USB access into a small privileged helper (SMAppService/launchd) and keep the GUI unprivileged.</td></tr>
+<tr><td>Homebrew Qt PNG support</td><td>The installed QtGui was built against libpng 1.4 headers but runs with libpng 1.6, so Qt's PNG reading and writing fail with version warnings. Worked around: images are written by OpenCV; no PNG icons are used (QSplitter instead of QDockWidget); help pages contain no images. Reinstalling or rebuilding Qt would remove the workaround's need.</td></tr>
+<tr><td>TISR speed</td><td>≈ 5 pictures/s on CPU. GPU acceleration would need another runtime (e.g. ONNX Runtime with Core ML).</td></tr>
+<tr><td>Bundle size</td><td>≈ 186 MB, dominated by OpenCV DNN dependencies. A slimmer OpenCV build, or a separate inference runtime, would reduce it.</td></tr>
+<tr><td>Unplugging the camera</td><td>Not detected: frames simply stop. File &gt; Connect Camera reconnects.</td></tr>
+<tr><td>No settings retry</td><td>If the initial settings read fails the Controls worker exits; reconnecting is required.</td></tr>
+<tr><td>Single camera model</td><td>Vendor/product id and frame size are fixed constants.</td></tr>
+<tr><td>Camera-image colour bar</td><td>Shows only the extremes; the camera's grey scale is not a linear temperature scale, so intermediate colours are approximate.</td></tr>
+<tr><td>Settings are not persisted</td><td>Display options reset at each start (camera options persist in the camera).</td></tr>
+<tr><td>Capture recording</td><td>The app plays captures but does not record them.</td></tr>
+<tr><td>Accuracy</td><td>Limited by the camera (a few °C); readings depend on correct emissivity and environment settings.</td></tr>
+</table>
+
+<!-- ================================================================== 19 -->
+<h1 id="s19">19. Extending the application</h1>
+<h2>19.1 Adding a display option</h2>
+<ol>
+<li>Add a field to <code>thermal::View</code> (render.h) with a default and a comment.</li>
+<li>Use it in <code>render()</code>.</li>
+<li>In <code>buildDisplayGroup()</code> add a <code>check(…)</code> or <code>addSlider(…)</code> with a tooltip; the refresher is created automatically.</li>
+<li>Optionally add a <code>toggle(…)</code> in <code>buildMenus()</code> and document it in <code>docs/help/picture.html</code> and <code>keys.html</code>.</li>
+</ol>
+<h2>19.2 Adding a palette</h2>
+<p>Append <code>{"Name", cv::COLORMAP_…}</code> to <code>kPalettes</code>. The combo box, menu and P shortcut pick it up automatically.</p>
+<h2>19.3 Adding a camera setting</h2>
+<ol>
+<li>Confirm the command and field are among those the official app sends (safety rule, section 15.2).</li>
+<li>Add an offset constant and, if needed, get/set helpers to <code>hik_proto.h</code>.</li>
+<li>Add the field to <code>Settings</code>; decode it in <code>Controls::read_state</code>; include it in <code>pending()</code>, in the command selection in <code>run()</code>, and in the reconciliation block.</li>
+<li>Add a camera control in <code>buildCameraGroup()</code> with <code>camera = true</code>.</li>
+<li>Document it in <code>docs/help/camera.html</code> and <code>docs/PROTOCOL.md</code>.</li>
+</ol>
+<h2>19.4 Supporting another camera</h2>
+<p>Parameterise the USB ids, stream format and frame layout constants in <code>camera.h</code>, select them at <code>Camera::open</code>, and gate the settings protocol on <code>hik_check_version</code> (other HIKMICRO devices may use protocol 1.0, which has a 3-byte header and is not implemented).</p>
+
+<!-- ================================================================== APPENDICES -->
+<h1 id="appA">Appendix A. Keyboard shortcuts</h1>
+<table>
+<tr><th>Key</th><th>Action</th><th>Key</th><th>Action</th></tr>
+<tr><td>Click</td><td>Pin a point</td><td>C</td><td>Clear pins</td></tr>
+<tr><td>V</td><td>Camera image / temperature map</td><td>P</td><td>Next palette</td></tr>
+<tr><td>U</td><td>TISR on/off</td><td>A</td><td>Automatic colour range</td></tr>
+<tr><td>S</td><td>Sharpen</td><td>E</td><td>Outlines</td></tr>
+<tr><td>H</td><td>Hottest/coldest markers</td><td>G</td><td>Wide frame</td></tr>
+<tr><td>[ ]</td><td>Trim −/+ 0.5 °C</td><td>, .</td><td>Emissivity −/+ 0.01</td></tr>
+<tr><td>- =</td><td>Distance −/+ 10 cm</td><td>9 0</td><td>Room temperature −/+ 1 °C</td></tr>
+<tr><td>R</td><td>Next range</td><td>K L</td><td>Contrast −/+ 5</td></tr>
+<tr><td>N M</td><td>Detail −/+ 10</td><td>T</td><td>Shutter</td></tr>
+<tr><td>Cmd-O</td><td>Open capture</td><td>Cmd-S</td><td>Save snapshot</td></tr>
+<tr><td>Shift-Cmd-S</td><td>Save CSV</td><td>Cmd-B</td><td>Side panel</td></tr>
+<tr><td>Cmd-?</td><td>Help</td><td>Q / Cmd-Q</td><td>Quit</td></tr>
+</table>
+
+<h1 id="appB" class="nobreak" style="margin-top:20pt">Appendix B. Constants</h1>
+<table>
+<tr><th>Constant</th><th>Value</th><th>Where</th></tr>
+<tr><td>USB vendor / product</td><td>0x2BDF / 0x0102</td><td>camera.cpp</td></tr>
+<tr><td>Stream format</td><td>YUYV 8642 × 8 @ 25 fps</td><td>camera.cpp</td></tr>
+<tr><td><code>kFrameBytes</code> / <code>kHeaderBytes</code></td><td>138,272 / 4,640</td><td>camera.h</td></tr>
+<tr><td><code>kGrid</code> / <code>kCamSize</code> / <code>kCamBytes</code></td><td>96 / 240 / 115,200</td><td>camera.h</td></tr>
+<tr><td><code>kPicture</code> / <code>kBar</code> / <code>kWideScale</code></td><td>720 / 70 / 0.75</td><td>render.h</td></tr>
+<tr><td>Temperature conversion</td><td>c/64 − 50.15</td><td>render.cpp</td></tr>
+<tr><td>Spatial blur σ</td><td>0.8 cells</td><td>render.cpp</td></tr>
+<tr><td>Auto range</td><td>1st–99th percentile, ≥ 3 °C</td><td>render.cpp</td></tr>
+<tr><td>Outline threshold / blend</td><td>max(p90, 0.6), α 0.45</td><td>render.cpp</td></tr>
+<tr><td>GUI timer</td><td>15 ms</td><td>mainwindow.cpp</td></tr>
+<tr><td>Smoothing default</td><td>0.65 (minimum weight 0.35)</td><td>render.h</td></tr>
+<tr><td>Busy poll</td><td>10 ms × 50</td><td>hik_proto.h</td></tr>
+<tr><td>TISR model</td><td>Real-ESRGAN general x4 v3, 4.6 MB</td><td>models/</td></tr>
+<tr><td>Bundle id</td><td>org.thermalviewer.ThermalViewer</td><td>CMakeLists.txt</td></tr>
+</table>
+
+<h1 id="appC" class="nobreak" style="margin-top:20pt">Appendix C. Glossary</h1>
+<table>
+<tr><th style="width:25%">Term</th><th>Meaning</th></tr>
+<tr><td>UVC</td><td>USB Video Class, the standard protocol for USB cameras</td></tr>
+<tr><td>Extension unit (XU)</td><td>Vendor-specific UVC control block; here unit 10</td></tr>
+<tr><td>Selector</td><td>A numbered control within an extension unit</td></tr>
+<tr><td>GET_CUR / SET_CUR / GET_LEN</td><td>UVC control requests to read, write, and query the length of a control</td></tr>
+<tr><td>YUYV</td><td>Packed video format: two pixels share one U and one V byte; Y is brightness</td></tr>
+<tr><td>Emissivity</td><td>How efficiently a surface emits infrared radiation compared with a perfect emitter (1.0)</td></tr>
+<tr><td>Flat-field correction (shutter)</td><td>Recalibration against a uniform shutter to remove per-pixel offsets</td></tr>
+<tr><td>EMA</td><td>Exponential moving average</td></tr>
+<tr><td>TISR</td><td>Thermal Image Super-Resolution — AI upscaling of the picture</td></tr>
+<tr><td>ONNX</td><td>Open Neural Network Exchange, a portable model file format</td></tr>
+<tr><td>Ad-hoc signature</td><td>Code signature without a developer certificate</td></tr>
+<tr><td>Notarization</td><td>Apple's automated malware check for distributed software</td></tr>
+<tr><td>install name / @rpath</td><td>How a macOS binary refers to the libraries it loads</td></tr>
+</table>
+
+</body>
+</html>

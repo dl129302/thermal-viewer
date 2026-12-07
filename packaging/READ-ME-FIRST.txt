@@ -1,0 +1,18 @@
+Thermal Viewer
+==============
+
+Live picture, temperature readings and settings for the Topdon TC001 Mini thermal camera on a Mac.
+
+Install: drag "Thermal Viewer" onto the Applications folder.
+
+First start
+- If macOS says the app "cannot be opened" or is from an unidentified developer: in Applications,
+  right-click (or Control-click) Thermal Viewer, choose Open, then Open again. You only need to do this once.
+- Plug the camera in. Thermal Viewer asks to restart as administrator and macOS asks for your password.
+  This is needed because macOS only lets an administrator take a USB camera over from the system's
+  own camera driver.
+
+Without the camera, File > Open Capture... plays a saved recording.
+
+Not affiliated with Topdon or HIKMICRO.
+TISR uses the Real-ESRGAN general x4 v3 model (Xintao Wang et al., BSD-3-Clause licence).

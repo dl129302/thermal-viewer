@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Getting started</title>
+<style>body { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: 14px; } h1 { font-size: 22px; } h2 { font-size: 17px; } .note { color: #555555; }</style></head>
+<body>
+<p><a href="index.html">Contents</a></p>
+<h1>Getting started</h1>
+
+<h2>Installing</h2>
+<p>Open the disk image (<b>Thermal-Viewer-1.0.dmg</b>) and drag <b>Thermal Viewer</b> onto the <b>Applications</b>
+folder. Or double-click <b>Thermal-Viewer-1.0.pkg</b> and follow the installer.</p>
+<p>If macOS says the app <i>cannot be opened because it is from an unidentified developer</i>: open the
+Applications folder, Control-click (or right-click) Thermal Viewer, choose <b>Open</b>, then <b>Open</b> again.
+You only need to do this the first time.</p>
+
+<h2>Which cameras work</h2>
+<p>The Topdon TC001 Mini (it appears on USB as 2BDF:0102 and is built on a HIKMICRO thermal module).
+Other cameras are not supported.</p>
+
+<h2>The password prompt</h2>
+<p>macOS gives every USB camera to its own camera driver. To read the camera's temperature data and change its
+settings, Thermal Viewer has to take the camera over, and macOS only allows that for an administrator.</p>
+<p>So when the camera is plugged in, Thermal Viewer offers to <b>Restart as Administrator</b>. It restarts and macOS asks
+for your password. You can also choose <b>File &gt; Restart as Administrator</b> at any time.</p>
+<p class="note">While Thermal Viewer is running this way, other apps (FaceTime, Photo Booth and so on) cannot use the
+thermal camera. Snapshots are still saved to your own Desktop and belong to you.</p>
+
+<h2>Without a camera</h2>
+<p><b>File &gt; Open Capture</b> plays a recording made earlier from the camera, so you can try every display
+setting without the camera.</p>
+</body></html>
