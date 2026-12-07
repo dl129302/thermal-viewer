@@ -4,7 +4,7 @@ A Mac app for the **Topdon TC001 Mini** thermal camera: live picture, temperatur
 the picture, and the camera's measuring settings (emissivity, distance, room temperature, range,
 contrast, detail, shutter). Includes TISR, an AI super-resolution option like the phone app's.
 
-![Thermal Viewer showing a thermal picture with hottest and coldest markers, a colour bar, and the side panel of readings and settings](docs/screenshot.png)
+![Thermal Viewer showing a live thermal picture from the camera with hottest and coldest markers, a colour bar, and the side panel of readings and settings](docs/screenshot.png)
 
 Thermal Viewer is an independent project. It is not made by, affiliated with, or endorsed by Topdon or
 HIKMICRO; their names are used only to say which camera it works with.
